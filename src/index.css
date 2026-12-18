@@ -28,7 +28,8 @@
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
-  /* On, pressed and selected controls: the brand blue, distinct from hover. */
+  /* On, pressed and selected controls: a neutral slate, distinct from hover.
+     Blue is reserved for keyboard focus (--ring), links and the primary CTA. */
   --color-selected: hsl(var(--selected));
   --color-selected-foreground: hsl(var(--selected-foreground));
   --color-warning: hsl(var(--warning));
@@ -84,8 +85,8 @@
     --border: 214 18% 85%;
     --input: 214 18% 78%;
     --ring: 204 80% 38%;
-    --selected: 204 80% 38%;
-    --selected-foreground: 204 85% 29%;
+    --selected: 222 14% 38%;
+    --selected-foreground: 222 30% 16%;
     --warning: 38 92% 50%;
     --warning-foreground: 30 85% 30%;
     --shadow-color: 222 30% 16%;
@@ -117,8 +118,8 @@
     --border: 220 15% 27%;
     --input: 220 15% 36%;
     --ring: 199 86% 65%;
-    --selected: 199 86% 65%;
-    --selected-foreground: 199 90% 76%;
+    --selected: 220 14% 65%;
+    --selected-foreground: 210 20% 92%;
     --warning: 38 92% 56%;
     --warning-foreground: 43 96% 70%;
     --shadow-color: 224 40% 3%;
