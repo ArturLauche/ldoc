@@ -84,6 +84,13 @@ const es: TranslationCatalog = {
 
   // Destructive-action confirmations
   unsavedConfirmTitle: 'Cambios sin guardar',
+  discardForNew: '¿Descartar los cambios sin guardar y crear un documento nuevo?',
+  versionRestoreConfirmTitle: '¿Restaurar esta versión?',
+  versionRestoreConfirmBody: 'Se reemplazará el documento abierto, incluidos los cambios sin guardar. Si tiene contenido, se guardará antes una copia de seguridad.',
+  exportInProgress: 'Preparando la descarga…',
+  printFailed: 'Vista de impresión no disponible',
+  printInProgress: 'Preparando la vista de impresión…',
+  documentTooLarge: 'Elige un archivo de hasta {maxSize} MB.',
   discardUnsavedChanges: '¿Descartar los cambios sin guardar y abrir este documento?',
   confirmDeleteDocumentTitle: '¿Eliminar documento?',
   confirmDeleteDocumentBody:
@@ -407,7 +414,7 @@ const es: TranslationCatalog = {
   versionHistorySaveCurrent: 'Guardar versión actual',
   versionHistoryEmptyTitle: 'Aún no hay versiones guardadas',
   versionHistoryEmptyHint:
-    'Las versiones se crean automáticamente mientras escribes. También puedes guardar una instantánea con nombre cuando quieras.',
+    'Las versiones se crean automáticamente al escribir. También puedes guardar la versión actual en cualquier momento.',
   versionHistorySelectPrompt: 'Selecciona una versión para previsualizarla',
   versionSavedToast: 'Versión guardada',
   versionDeletedToast: 'Versión eliminada',

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, type RefObject } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, type RefObject } from 'react';
 import { BookmarkPlus, History, RotateCcw, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -61,7 +61,9 @@ export const VersionHistory = ({
   }>({ versions: [], readError: false });
   const [loading, setLoading] = useState(true);
   const [selectedVersion, setSelectedVersion] = useState<StoredVersion | null>(versions[0] ?? null);
-  const [restoring, setRestoring] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const listRef = useRef<HTMLDivElement>(null);
   // Relative dates count from the latest read, so a version saved while the
   // panel is open reads "now" rather than minutes in the future.
   const [now, setNow] = useState(() => Date.now());
@@ -78,18 +80,18 @@ export const VersionHistory = ({
     [selectedVersion?.content],
   );
 
-  const applyHistory = useCallback((next: { versions: StoredVersion[]; readError: boolean }) => {
+  const applyHistory = useCallback((next: { versions: StoredVersion[]; readError: boolean }, preferredId?: string) => {
     setHistory(next);
     setNow(Date.now());
     setLoading(false);
     setSelectedVersion(
       (selected) =>
-        next.versions.find((item) => item.id === selected?.id) ?? next.versions[0] ?? null,
+        next.versions.find((item) => item.id === (preferredId ?? selected?.id)) ?? next.versions[0] ?? null,
     );
   }, []);
-  const loadVersions = useCallback(async () => {
-    applyHistory(await readVersions(documentId));
-  }, [applyHistory, documentId]);
+  const loadVersions = async (preferredId?: string) => {
+    applyHistory(await readVersions(documentId), preferredId);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -110,22 +112,29 @@ export const VersionHistory = ({
   }, [applyHistory, documentId]);
 
   const saveVersion = async () => {
+    if (busy) return;
+    setFeedback('');
+    setBusy(true);
     try {
-      await saveDocumentVersion({
+      const version = await saveDocumentVersion({
         documentId,
         name: documentName,
         content: currentContent,
         kind: 'manual',
       });
-      await loadVersions();
-      toast.success(t('versionSavedToast'));
+      await loadVersions(version.id);
+      setFeedback(t('versionSavedToast'));
+      if (listRef.current) listRef.current.scrollTop = 0;
     } catch {
       toast.error(t('versionActionFailed'));
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleRestore = async (version: StoredVersion) => {
-    setRestoring(true);
+    setFeedback('');
+    setBusy(true);
     try {
       if (!(await onRestore(version.content))) return;
       toast.success(
@@ -135,7 +144,7 @@ export const VersionHistory = ({
       );
       onClose();
     } finally {
-      setRestoring(false);
+      setBusy(false);
     }
   };
 
@@ -164,12 +173,16 @@ export const VersionHistory = ({
       }))
     )
       return;
+    setFeedback('');
+    setBusy(true);
     try {
       await deleteDocumentVersion(version.id);
       await loadVersions();
-      toast.success(t('versionDeletedToast'));
+      setFeedback(t('versionDeletedToast'));
     } catch {
       toast.error(t('versionActionFailed'));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -185,27 +198,30 @@ export const VersionHistory = ({
       >
         <DialogHeader className="border-b px-5 pb-3 pt-5">
           <DialogTitle>{t('versionHistoryTitle')}</DialogTitle>
-          <DialogDescription className="truncate">
-            {documentName} ·{' '}
-            {formatMessage(t('versionHistorySavedCount'), {
-              count: versions.length,
-            })}
+          <DialogDescription className="flex items-center gap-2 pe-8">
+            <span className="truncate" title={documentName}>{documentName}</span>
+            {!loading && !readError ? (
+              <span role="status" className="shrink-0 text-xs tabular-nums">
+                {feedback || formatMessage(t('versionHistorySavedCount'), { count: versions.length })}
+              </span>
+            ) : null}
           </DialogDescription>
         </DialogHeader>
         <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
           <aside className="flex max-h-[34%] shrink-0 flex-col border-b sm:max-h-none sm:w-64 sm:border-b-0 sm:border-e">
-            <div className="p-3">
+            <div className="p-2 sm:p-3">
               <Button
                 onClick={saveVersion}
                 variant="outline"
-                className="w-full"
+                className="h-auto min-h-9 w-full whitespace-normal px-2 py-1.5 pointer-coarse:h-auto"
                 disabled={readError || loading}
+                aria-disabled={busy}
               >
                 <BookmarkPlus />
                 {t('versionHistorySaveCurrent')}
               </Button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+            <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
               {loading ? (
                 <p role="status" className="px-2 py-3 text-sm text-muted-foreground">
                   {t('loadingDocument')}
@@ -215,24 +231,28 @@ export const VersionHistory = ({
                   {t('versionReadFailed')}
                 </p>
               ) : versions.length ? (
-                <ul className="space-y-0.5">
+                <ul className="space-y-0.5" aria-label={t('versionHistoryTitle')}>
                   {versions.map((version) => {
                     const note = versionNote(version);
                     return (
                       <li key={version.id}>
                         <button
                           type="button"
-                          onClick={() => setSelectedVersion(version)}
+                          onClick={() => {
+                            setFeedback('');
+                            setSelectedVersion(version);
+                          }}
                           aria-pressed={selectedVersion?.id === version.id}
-                          className="w-full rounded-md px-2.5 py-2 text-start transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring aria-pressed:bg-selected/12 pointer-coarse:py-2.5"
+                          className="flex w-full items-center justify-between gap-2 rounded-md border border-transparent px-2.5 py-2 text-start transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring aria-pressed:border-selected/50 aria-pressed:bg-selected/12 sm:block pointer-coarse:py-2.5"
                         >
                           <time
                             dateTime={version.timestamp}
-                            className="block text-sm font-medium tabular-nums"
+                            title={dateTimeFormat.format(new Date(version.timestamp))}
+                            className="block shrink-0 text-sm font-medium tabular-nums"
                           >
                             {formatRecentDate(new Date(version.timestamp), locale, now)}
                           </time>
-                          <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground sm:mt-0.5">
                             <span className="shrink-0">{versionKindLabel(version)}</span>
                             {note ? (
                               <>
@@ -268,11 +288,11 @@ export const VersionHistory = ({
                       {versionKindLabel(selectedVersion)}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="ms-auto flex flex-wrap gap-2">
                     <Button
                       variant="ghost"
                       size="sm"
-                      disabled={restoring}
+                      disabled={busy}
                       onClick={() => void handleDelete(selectedVersion)}
                       className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     >
@@ -281,7 +301,7 @@ export const VersionHistory = ({
                     </Button>
                     <Button
                       size="sm"
-                      disabled={restoring}
+                      disabled={busy}
                       onClick={() => void handleRestore(selectedVersion)}
                     >
                       <RotateCcw />
@@ -289,7 +309,7 @@ export const VersionHistory = ({
                     </Button>
                   </div>
                 </div>
-                <div className="min-h-0 flex-1 overflow-auto overscroll-contain p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-6">
+                <div key={selectedVersion.id} className="min-h-0 flex-1 overflow-auto overscroll-contain p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-6">
                   {/* The editor's own document styles, so the preview shows what a restore brings back. */}
                   <div className="editor-content document-preview mx-auto max-w-3xl rounded-sm border bg-card">
                     <div
@@ -301,10 +321,14 @@ export const VersionHistory = ({
               </>
             ) : (
               <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-                <History aria-hidden="true" className="mb-3 h-6 w-6 text-muted-foreground" />
-                <p className="max-w-xs text-sm text-muted-foreground">
-                  {t(versions.length ? 'versionHistorySelectPrompt' : 'versionHistoryEmptyHint')}
-                </p>
+                {!loading && !readError ? (
+                  <>
+                    <History aria-hidden="true" className="mb-3 h-6 w-6 text-muted-foreground" />
+                    <p className="max-w-xs text-sm text-muted-foreground">
+                      {t(versions.length ? 'versionHistorySelectPrompt' : 'versionHistoryEmptyHint')}
+                    </p>
+                  </>
+                ) : null}
               </div>
             )}
           </section>

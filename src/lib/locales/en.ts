@@ -80,6 +80,12 @@ const en = {
 
   // Destructive-action confirmations
   unsavedConfirmTitle: 'Unsaved changes',
+  discardForNew: 'Discard unsaved changes and start a new document?',
+  versionRestoreConfirmTitle: 'Restore this version?',
+  versionRestoreConfirmBody: 'This will replace the open document, including unsaved edits. A safety copy of non-empty content is saved first.',
+  exportInProgress: 'Preparing download…',
+  printFailed: 'Print view unavailable',
+  printInProgress: 'Preparing print view…',
   discardUnsavedChanges: 'Discard unsaved changes and open this document?',
   confirmDeleteDocumentTitle: 'Delete document?',
   confirmDeleteDocumentBody: 'Delete "{name}" from your local library? This cannot be undone.',
@@ -102,6 +108,7 @@ const en = {
   newDocumentCreated: 'New document created',
   openFailed: 'Failed to open file',
   importInProgress: 'Importing…',
+  documentTooLarge: 'Choose a file no larger than {maxSize} MB.',
   importFailed: 'The file could not be imported. Try another format.',
   openedFileToast: 'Opened: {name}',
   exportSuccess: 'Exported as',
@@ -400,7 +407,7 @@ const en = {
   versionHistorySaveCurrent: 'Save current version',
   versionHistoryEmptyTitle: 'No saved versions yet',
   versionHistoryEmptyHint:
-    'Versions are created automatically while you write. You can also save a named snapshot anytime.',
+    'Versions are created automatically while you write. You can also save the current version at any time.',
   versionHistorySelectPrompt: 'Select a version to preview',
   versionSavedToast: 'Version saved',
   versionDeletedToast: 'Version deleted',

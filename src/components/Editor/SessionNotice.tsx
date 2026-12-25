@@ -4,6 +4,7 @@ import { useLocale } from '@/hooks/useLocale';
 
 interface SessionNoticeProps {
   hasExternalChanges: boolean;
+  deletedExternally: boolean;
   saveError: 'save' | 'load' | null;
   busy: boolean;
   onSaveCopy: () => void;
@@ -14,6 +15,7 @@ interface SessionNoticeProps {
 /** One actionable banner for conflicts with another tab or failed local storage. */
 export function SessionNotice({
   hasExternalChanges,
+  deletedExternally,
   saveError,
   busy,
   onSaveCopy,
@@ -23,11 +25,11 @@ export function SessionNotice({
   const { t } = useLocale();
   if (!hasExternalChanges && !saveError) return null;
   const message = hasExternalChanges
-    ? t('externalChanges')
+    ? t(deletedExternally ? 'externalDocumentMissing' : 'externalChanges')
     : t(saveError === 'load' ? 'loadFailed' : 'saveFailed');
 
   return (
-    <div role="alert" className="session-notice" data-editor-chrome>
+    <div id="save-notice" role="alert" tabIndex={-1} className="session-notice" data-editor-chrome>
       <div className="session-notice-inner">
         {/* A real basis: on phones the buttons wrap below instead of squeezing the
             text, and the icon stays beside the text it belongs to. */}
@@ -37,9 +39,11 @@ export function SessionNotice({
         </div>
         {hasExternalChanges ? (
           <div className="ms-auto flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={onReloadSaved}>
-              {t('reloadSaved')}
-            </Button>
+            {!deletedExternally ? (
+              <Button size="sm" variant="outline" disabled={busy} onClick={onReloadSaved}>
+                {t('reloadSaved')}
+              </Button>
+            ) : null}
             <Button size="sm" disabled={busy} onClick={onSaveCopy}>
               {t('saveAsCopy')}
             </Button>

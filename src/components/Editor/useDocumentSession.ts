@@ -36,7 +36,7 @@ type Session = {
   document: CurrentDocument;
   dirty: boolean;
   error: 'save' | 'load' | null;
-  conflict: boolean;
+  conflict: 'changed' | 'deleted' | null;
   loading: boolean;
   transitioning: boolean;
 };
@@ -55,7 +55,7 @@ export function useDocumentSession(editor: Editor | null) {
     },
     dirty: false,
     error: null,
-    conflict: false,
+    conflict: null,
     loading: true,
     transitioning: false,
   }));
@@ -103,15 +103,16 @@ export function useDocumentSession(editor: Editor | null) {
   const saveDocument = useCallback(
     (options?: SaveOptions): Promise<boolean> => {
       const current = sessionRef.current;
-      if (
-        !editor ||
-        editor.isDestroyed ||
-        invalidStartupRef.current ||
-        current.conflict ||
-        current.loading ||
-        current.transitioning
-      )
+      if (!editor || editor.isDestroyed || current.loading || current.transitioning)
         return Promise.resolve(false);
+      if (invalidStartupRef.current || current.conflict) {
+        if (options?.showToast) {
+          const key = current.conflict === 'deleted' ? 'externalDocumentMissing'
+            : current.conflict ? 'externalChanges' : 'loadFailed';
+          toast.error(tRef.current(key), { id: 'document-save-error' });
+        }
+        return Promise.resolve(false);
+      }
       // Capture before queuing: route unmount can destroy the view before the
       // transaction starts and releases the schema used for HTML serialization.
       const content = editor.getHTML();
@@ -150,15 +151,18 @@ export function useDocumentSession(editor: Editor | null) {
               error: null,
             });
           }
+          if (current.error || options?.showToast) toast.dismiss('document-save-error');
           if (!options?.quiet) void automaticVersion();
           if (options?.showToast && revision === revisionRef.current)
             toast.success(tRef.current('saveSuccess'));
           return true;
         } catch (error) {
-          if (error instanceof DocumentConflictError) updateSession({ conflict: true });
-          else {
+          if (error instanceof DocumentConflictError) {
+            updateSession({ conflict: error.deleted ? 'deleted' : 'changed' });
+          } else {
             updateSession({ dirty: true, error: 'save' });
-            if (!options?.quiet)
+            // The persistent warning is already in view at the top of the document.
+            if (!options?.quiet && window.scrollY > 0)
               toast.error(tRef.current('saveFailed'), {
                 id: 'document-save-error',
               });
@@ -238,7 +242,7 @@ export function useDocumentSession(editor: Editor | null) {
         if (!cancelled)
           updateSession(
             error instanceof DocumentConflictError
-              ? { conflict: true }
+              ? { conflict: error.deleted ? 'deleted' : 'changed' }
               : { error: 'save', dirty: true },
           );
       }
@@ -306,7 +310,7 @@ export function useDocumentSession(editor: Editor | null) {
             const latest = documents.find((doc) => doc.id === current.document.id);
             if (!latest || latest.content !== baseline.content || latest.name !== baseline.name) {
               clearTimers();
-              updateSession({ conflict: true });
+              updateSession({ conflict: latest ? 'changed' : 'deleted' });
             }
           },
           () => updateSession({ error: 'save' }),
@@ -316,17 +320,23 @@ export function useDocumentSession(editor: Editor | null) {
   );
 
   const prepareReplacement = useCallback(
-    async (suffix: string, alwaysConfirm = false): Promise<boolean> => {
+    async (suffix: string, action: 'open' | 'new' | 'restore' = 'open'): Promise<boolean> => {
       if (!editor || replacingRef.current || sessionRef.current.loading) return false;
       replacingRef.current = true;
       try {
         const current = sessionRef.current;
-        if (current.dirty || invalidStartupRef.current || alwaysConfirm) {
+        const restoring = action === 'restore' && !invalidStartupRef.current;
+        if (current.dirty || invalidStartupRef.current || restoring) {
+          const t = tRef.current;
           const confirmed = await confirm({
-            title: tRef.current('unsavedConfirmTitle'),
+            title: t(restoring ? 'versionRestoreConfirmTitle' : 'unsavedConfirmTitle'),
             description: invalidStartupRef.current
-              ? tRef.current('unreadableDraftConfirm')
-              : tRef.current('discardUnsavedChanges'),
+              ? t('unreadableDraftConfirm')
+              : restoring
+                ? t('versionRestoreConfirmBody')
+                : t(action === 'new' ? 'discardForNew' : 'discardUnsavedChanges'),
+            confirmLabel: restoring ? t('restore') : undefined,
+            destructive: !restoring,
           });
           if (!confirmed || editor.isDestroyed) return false;
         }
@@ -379,7 +389,7 @@ export function useDocumentSession(editor: Editor | null) {
         invalidStartupRef.current = false;
         await writeDocumentItem(LEGACY_STORAGE_KEY, null);
         firstUnsavedAtRef.current = Date.now();
-        updateSession({ document: next, dirty, error: null, conflict: false });
+        updateSession({ document: next, dirty, error: null, conflict: null });
         if (dirty) markEdited();
         return true;
       } catch {
@@ -396,7 +406,7 @@ export function useDocumentSession(editor: Editor | null) {
   );
 
   const createNewDocument = useCallback(async () => {
-    if (!(await prepareReplacement(tRef.current('versionBeforeNewDocumentSuffix')))) return false;
+    if (!(await prepareReplacement(tRef.current('versionBeforeNewDocumentSuffix'), 'new'))) return false;
     return replaceDocument(
       {
         id: createDocumentId(),
@@ -426,7 +436,7 @@ export function useDocumentSession(editor: Editor | null) {
 
   const restoreVersion = useCallback(
     async (content: string) => {
-      if (!(await prepareReplacement(tRef.current('versionBeforeRestoreSuffix'), true)))
+      if (!(await prepareReplacement(tRef.current('versionBeforeRestoreSuffix'), 'restore')))
         return false;
       if (!editor) return false;
       try {
@@ -460,7 +470,7 @@ export function useDocumentSession(editor: Editor | null) {
   const saveConflictCopy = useCallback(async () => {
     if (sessionRef.current.loading || replacingRef.current) return false;
     await saveQueue.current;
-    if (sessionRef.current.loading || replacingRef.current) return false;
+    if (!sessionRef.current.conflict || replacingRef.current) return false;
     baselineRef.current = null;
     updateSession({
       document: {
@@ -468,7 +478,7 @@ export function useDocumentSession(editor: Editor | null) {
         id: createDocumentId(),
         savedAt: null,
       },
-      conflict: false,
+      conflict: null,
       dirty: true,
     });
     return saveRef.current({ showToast: true });
@@ -476,16 +486,17 @@ export function useDocumentSession(editor: Editor | null) {
 
   const reloadExternalDocument = useCallback(async () => {
     try {
-      const latest = (await getLibraryDocuments({ strict: true })).find(
-        (doc) => doc.id === sessionRef.current.document.id,
-      );
+      const id = sessionRef.current.document.id;
+      const latest = (await getLibraryDocuments({ strict: true })).find((doc) => doc.id === id);
+      if (sessionRef.current.document.id !== id || !sessionRef.current.conflict) return false;
       if (latest) return loadDocument(latest);
+      updateSession({ conflict: 'deleted' });
       toast.error(tRef.current('externalDocumentMissing'));
     } catch {
       toast.error(tRef.current('saveFailed'));
     }
     return false;
-  }, [loadDocument]);
+  }, [loadDocument, updateSession]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -519,7 +530,8 @@ export function useDocumentSession(editor: Editor | null) {
     lastSaved: session.document.savedAt ? new Date(session.document.savedAt) : null,
     hasUnsavedChanges: session.dirty,
     saveError: session.error,
-    hasExternalChanges: session.conflict,
+    hasExternalChanges: Boolean(session.conflict),
+    deletedExternally: session.conflict === 'deleted',
     saveDocument,
     loadDocument,
     createNewDocument,

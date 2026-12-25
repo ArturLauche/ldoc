@@ -123,16 +123,27 @@ function selectMatch(tr: Transaction, match: DocumentMatch): Transaction {
  * header, the docked phone toolbar or the edge of the (keyboard-shortened)
  * viewport.
  */
-function revealActiveMatch(view: EditorView) {
+export function revealActiveMatch(view: EditorView) {
   const match = view.dom.querySelector<HTMLElement>('.search-match--active');
   if (!match || typeof match.scrollIntoView !== 'function') return;
   const rect = match.getBoundingClientRect();
-  const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-  const top = document.querySelector('[data-scroll-inset="top"]')?.getBoundingClientRect().bottom ?? 0;
-  const bottom =
-    document.querySelector('[data-scroll-inset="bottom"]')?.getBoundingClientRect().top ?? viewportHeight;
-  if (rect.top >= top + 8 && rect.bottom <= Math.min(bottom, viewportHeight) - 8) return;
-  match.scrollIntoView({ block: 'center' });
+  const viewport = window.visualViewport;
+  const offset = viewport?.offsetTop ?? 0;
+  const header = document.querySelector('[data-scroll-inset="top"]');
+  const visibleTop = () => Math.max(offset, header?.getBoundingClientRect().bottom ?? 0);
+  const bottom = Math.min(
+    offset + (viewport?.height ?? window.innerHeight),
+    document.querySelector('[data-scroll-inset="bottom"]')?.getBoundingClientRect().top ?? Infinity,
+  );
+  if (rect.top >= visibleTop() + 8 && rect.bottom <= bottom - 8) return;
+  // Let the browser reveal nested scrollers (e.g. wide tables), then account
+  // for the keyboard and dock, which scrollIntoView cannot see.
+  match.scrollIntoView({ block: 'center', inline: 'nearest' });
+  const centered = match.getBoundingClientRect();
+  const top = visibleTop();
+  if (centered.height && bottom > top && (centered.top < top + 8 || centered.bottom > bottom - 8)) {
+    window.scrollBy(0, (centered.top + centered.bottom - top - bottom) / 2);
+  }
 }
 
 export const FindReplace = Extension.create({

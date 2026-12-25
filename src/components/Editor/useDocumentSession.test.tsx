@@ -224,6 +224,7 @@ describe('document session safety', () => {
       await getLibraryDocuments();
     });
     expect(result.current.hasExternalChanges).toBe(true);
+    expect(result.current.deletedExternally).toBe(true);
     await act(async () => {
       expect(await result.current.saveDocument()).toBe(false);
     });
@@ -239,6 +240,7 @@ describe('document session safety', () => {
       expect(await result.current.saveDocument()).toBe(false);
     });
     expect(result.current.hasExternalChanges).toBe(true);
+    expect(result.current.deletedExternally).toBe(true);
     expect(await getLibraryDocuments()).toEqual([]);
   });
 

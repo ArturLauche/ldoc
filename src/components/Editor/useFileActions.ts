@@ -3,7 +3,7 @@ import type { Editor } from '@tiptap/react';
 import { toast } from 'sonner';
 import { useConfirm } from '@/hooks/useConfirm';
 import { useLocale } from '@/hooks/useLocale';
-import { assertDocumentSize } from '@/lib/documentLimits';
+import { assertDocumentSize, MAX_DOCUMENT_BYTES } from '@/lib/documentLimits';
 import {
   addImportedDocumentToLibrary,
   createLibraryBackup,
@@ -104,6 +104,11 @@ export function useFileActions({
     if (!openFilePicker(options)) toast.error(t('openFailed'));
   };
 
+  const importError = (file: File) =>
+    file.size > MAX_DOCUMENT_BYTES
+      ? formatMessage(t('documentTooLarge'), { maxSize: MAX_DOCUMENT_BYTES / (1024 * 1024) })
+      : t('importFailed');
+
   const openFile = () => {
     if (!editor) return;
     pickFiles({
@@ -118,11 +123,10 @@ export function useFileActions({
             toast.dismiss('import');
             return;
           }
-          void refreshLibrary();
           toast.success(formatMessage(t('openedFileToast'), { name: file.name }), { id: 'import' });
         } catch (error) {
           logError('Import error', error);
-          toast.error(t('importFailed'), { id: 'import' });
+          toast.error(importError(file), { id: 'import' });
         } finally {
           setIsImporting(false);
         }
@@ -132,12 +136,12 @@ export function useFileActions({
 
   const save = async () => {
     await onSaveDocument();
-    await refreshLibrary();
   };
 
   const exportLibrary = async () => {
     if (isExporting) return;
     setIsExporting(true);
+    const id = toast.loading(t('exportInProgress'));
     try {
       const { payload, count, includesDraft } = await createLibraryBackup(
         { id: documentId, name: documentName, content: editor?.getHTML() ?? '<p></p>' },
@@ -145,11 +149,11 @@ export function useFileActions({
       );
       const fileName = `lwrite-library-${new Date().toISOString().slice(0, 10)}.lwrite.json`;
       downloadBlob(new Blob([payload], { type: 'application/json' }), fileName);
-      toast.success(tCount('exportedLibraryToast', count));
+      toast.success(tCount('exportedLibraryToast', count), { id });
       if (includesDraft) toast.info(t('backupIncludesDraft'));
     } catch (error) {
       logError('Library export failed', error);
-      toast.error(t('exportLibraryFailed'));
+      toast.error(t('exportLibraryFailed'), { id });
     } finally {
       setIsExporting(false);
     }
@@ -160,6 +164,7 @@ export function useFileActions({
       accept: LIBRARY_FILE_TYPES,
       onSelect: async ([file]) => {
         setIsImporting(true);
+        const id = toast.loading(t('importInProgress'));
         try {
           assertDocumentSize(file);
           const result = await importUnifiedLibraryFile(await file.text());
@@ -169,10 +174,11 @@ export function useFileActions({
               imported: result.imported,
               skipped: result.skipped,
             }),
+            { id },
           );
         } catch (error) {
           logError('Library import failed', error);
-          toast.error(t('invalidLibraryFile'));
+          toast.error(file.size > MAX_DOCUMENT_BYTES ? importError(file) : t('invalidLibraryFile'), { id });
         } finally {
           setIsImporting(false);
         }
@@ -194,7 +200,7 @@ export function useFileActions({
         toast.loading(t('importInProgress'), { id: 'import-single' });
         let lastName = '';
         let imported = 0;
-        let failed = 0;
+        const failed: File[] = [];
         for (const file of files) {
           try {
             assertDocumentSize(file);
@@ -209,7 +215,7 @@ export function useFileActions({
             imported += 1;
           } catch (error) {
             logError('Single document import failed', error);
-            failed += 1;
+            failed.push(file);
           }
         }
         void refreshLibrary();
@@ -222,7 +228,15 @@ export function useFileActions({
               : `${t('importedSingleDocToast')} (${imported})`,
           );
         }
-        if (failed > 0) toast.error(t('importFailed'));
+        if (failed.length) {
+          const names = failed.slice(0, 3).map((file) => file.name).join(', ');
+          const message = failed.every((file) => file.size > MAX_DOCUMENT_BYTES)
+            ? importError(failed[0])
+            : t('importFailed');
+          toast.error(message, {
+            description: failed.length > 3 ? `${names}…` : names,
+          });
+        }
       },
     });
   };
@@ -280,10 +294,13 @@ export function useFileActions({
   const exportAs = async (format: ExportFormat) => {
     if (!editor || isExporting) return;
     setIsExporting(true);
+    const id = toast.loading(t('exportInProgress'));
     try {
+      // Capture the same draft as the filename before the converter loads.
+      const html = editor.getHTML();
       const { exportDocument } = await import('@/lib/export/documentExport');
       const { blob, fileName, warnings } = await exportDocument({
-        html: editor.getHTML(),
+        html,
         name: documentName,
         // Paper size and document language follow the chosen language, also
         // while its interface messages could not load.
@@ -291,7 +308,7 @@ export function useFileActions({
         format,
       });
       downloadBlob(blob, fileName);
-      toast.success(`${t('exportSuccess')} ${fileName}`);
+      toast.success(`${t('exportSuccess')} ${fileName}`, { id });
       if (warnings.length) {
         toast.warning(
           warnings.length === 1
@@ -304,8 +321,8 @@ export function useFileActions({
       }
     } catch (error) {
       logError('Export failed', error);
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      toast.error(formatMessage(t('exportFailedToast'), { message }));
+      const message = error instanceof Error ? error.message : t('exportDocumentFailed');
+      toast.error(formatMessage(t('exportFailedToast'), { message }), { id });
     } finally {
       setIsExporting(false);
     }
@@ -331,12 +348,13 @@ export function useFileActions({
     // switch on the reused editor instance, and content must match the name.
     const html = editor.getHTML();
     setIsPrinting(true);
+    const id = toast.loading(t('printInProgress'));
     try {
       const { printDocument } = await import('@/lib/printDocument');
       await printDocument({ html, name: documentName, locale: requestedLocale });
     } catch (error) {
       logError('Print failed', error);
-      const message = error instanceof Error ? error.message : 'Unknown error';
+      const message = error instanceof Error ? error.message : t('printFailed');
       toast.warning(formatMessage(t('printFallbackToast'), { message }));
       // Print the page inside the guard, not after the finally below. The
       // awaited frame lets the warning paint first; hidden tabs, where the
@@ -348,6 +366,7 @@ export function useFileActions({
       }
       window.print();
     } finally {
+      toast.dismiss(id);
       setIsPrinting(false);
     }
   };

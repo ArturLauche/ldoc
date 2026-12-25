@@ -14,7 +14,7 @@ export const THEME_PREFERENCES: readonly ThemePreference[] = ['system', 'light',
 /** Browser chrome matches the app bar (the `--card` token of each theme). */
 export const THEME_CHROME_COLORS: Record<ResolvedTheme, string> = {
   light: '#ffffff',
-  dark: '#1d212b',
+  dark: '#212327',
 };
 
 export function isThemePreference(value: unknown): value is ThemePreference {

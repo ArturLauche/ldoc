@@ -92,8 +92,6 @@ export const RichTextEditor = () => {
     shortcutsReturnRef.current = returnFocusTo instanceof HTMLElement ? returnFocusTo : null;
     setShowShortcuts(true);
   }, []);
-  // Phones get the document height back while scrolling down or typing.
-  const headerHidden = useAutoHideOnScroll(compact && !showFindReplace, headerRef);
 
   useVisualViewportVars();
   useEffect(() => trackInputModality(), []);
@@ -128,9 +126,16 @@ export const RichTextEditor = () => {
     importDocument,
     saveError,
     hasExternalChanges,
+    deletedExternally,
     saveConflictCopy,
     reloadExternalDocument,
   } = useDocumentSession(editor);
+
+  // Keep the link to recovery actions visible even deep into a long draft.
+  const headerHidden = useAutoHideOnScroll(
+    compact && !showFindReplace && !hasExternalChanges && !saveError,
+    headerRef,
+  );
 
   const closeFindReplace = useCallback(() => {
     setShowFindReplace(false);
@@ -178,7 +183,9 @@ export const RichTextEditor = () => {
       if (key === 'f' && !event.shiftKey) {
         event.preventDefault();
         setShowFindReplace(true);
-        document.querySelector<HTMLInputElement>('[data-find-input]')?.focus();
+        const field = document.querySelector<HTMLInputElement>('[data-find-input]');
+        field?.focus();
+        field?.select();
       } else if (!event.defaultPrevented && isShortcutsKey(event)) {
         // The editor already ran its own binding for this key (Mod+Shift+7
         // types "/" on German layouts) when the event comes back prevented.
@@ -208,7 +215,7 @@ export const RichTextEditor = () => {
       >
         <div className="app-bar">
           <div className="app-bar-row">
-            <div className="flex shrink-0 items-center gap-2 pe-1">
+            <div className="app-brand flex shrink-0 items-center gap-2 pe-1">
               <BrandLogo />
               <span aria-hidden="true" className="hidden text-sm font-semibold tracking-tight sm:inline">
                 LWrite
@@ -271,7 +278,7 @@ export const RichTextEditor = () => {
                 shortcut={SHORTCUTS.find}
                 className="header-icon-button"
                 pressed={showFindReplace}
-                onClick={() => setShowFindReplace((value) => !value)}
+                onClick={() => showFindReplace ? closeFindReplace() : setShowFindReplace(true)}
               >
                 <Search />
               </ToolbarButton>
@@ -303,6 +310,7 @@ export const RichTextEditor = () => {
 
       <SessionNotice
         hasExternalChanges={hasExternalChanges}
+        deletedExternally={deletedExternally}
         saveError={saveError}
         busy={busy}
         onSaveCopy={() => void saveConflictCopy()}

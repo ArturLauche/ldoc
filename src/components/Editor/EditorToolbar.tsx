@@ -221,6 +221,7 @@ export const EditorToolbar = memo(function EditorToolbar({
     [fadeRef],
   );
   const onToolbarKeyDown = useRovingToolbar(toolbarRef);
+  const selectFocus = useReturnToEditor(editor);
 
   if (!editor || !state) return null;
 
@@ -270,22 +271,22 @@ export const EditorToolbar = memo(function EditorToolbar({
           <Redo />
         </ToolbarButton>
       </div>
+      {/* On tablets the far end of this strip can be offscreen. Put tools
+          for the current selection directly after undo and redo. */}
+      {contextTools && wide && contextSlot ? createPortal(contextTools, contextSlot) : contextTools}
       <ToolbarSeparator />
       <div className="toolbar-group">
         <Select
           value={state.blockStyle}
-          onValueChange={(value) => applyTextBlockStyle(editor, value as TextBlockStyle)}
+          onValueChange={(value) => {
+            selectFocus.markPicked();
+            applyTextBlockStyle(editor, value as TextBlockStyle);
+          }}
         >
           <SelectTrigger className="toolbar-select w-[7.25rem]" aria-label={t('toolbarTextStyle')}>
             <SelectValue placeholder={t('toolbarTextStyle')} />
           </SelectTrigger>
-          <SelectContent
-            className="min-w-44"
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              editor.commands.focus();
-            }}
-          >
+          <SelectContent className="min-w-44" onCloseAutoFocus={selectFocus.onCloseAutoFocus}>
             {TEXT_BLOCK_STYLES.map((style) => (
               <SelectItem key={style.value} value={style.value} className={BLOCK_STYLE_PREVIEW[style.value]}>
                 {t(style.label)}
@@ -307,6 +308,7 @@ export const EditorToolbar = memo(function EditorToolbar({
           <Select
             value={state.fontSize}
             onValueChange={(value) => {
+              selectFocus.markPicked();
               // With a collapsed cursor the mark is stored, so the next typed
               // characters pick up the requested size.
               editor.chain().focus().setMark('textStyle', { fontSize: value }).run();
@@ -315,14 +317,7 @@ export const EditorToolbar = memo(function EditorToolbar({
             <SelectTrigger className="toolbar-select w-[4.25rem] tabular-nums" aria-label={t('toolbarFontSize')}>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent
-              onCloseAutoFocus={(event) => {
-                // Radix returns focus to the trigger by default, which pulls focus
-                // out of the document and makes the new size feel "not applied".
-                event.preventDefault();
-                editor.commands.focus();
-              }}
-            >
+            <SelectContent onCloseAutoFocus={selectFocus.onCloseAutoFocus}>
               {FONT_SIZES.map((size) => (
                 <SelectItem key={size} value={size} className="tabular-nums">
                   {Number.parseInt(size, 10)}
@@ -444,8 +439,6 @@ export const EditorToolbar = memo(function EditorToolbar({
           <ListOrdered />
         </ToolbarButton>
       </div>
-      {/* Wide screens move contextual tools into the header's free space. */}
-      {contextTools && wide && contextSlot ? createPortal(contextTools, contextSlot) : contextTools}
       {wide ? (
         <>
           <ToolbarSeparator />
@@ -493,7 +486,7 @@ export const EditorToolbar = memo(function EditorToolbar({
                 </ToolbarButton>
               }
             />
-            <ImageToolbar editor={editor} />
+            <ImageToolbar editor={editor} selected={state.imageSelected} />
             <TableGridPicker editor={editor} />
             <SmartGraphicGallery editor={editor} />
             <ToolbarButton
@@ -517,7 +510,7 @@ export const EditorToolbar = memo(function EditorToolbar({
           />
         </>
       ) : null}
-      {!wide ? <InsertPopover editor={editor} /> : null}
+      {!wide ? <InsertPopover editor={editor} imageSelected={state.imageSelected} /> : null}
     </div>
   );
 });
@@ -595,12 +588,7 @@ function FormatPopover({
                 <SelectTrigger className="toolbar-select w-[4.25rem] tabular-nums" aria-label={t('toolbarFontSize')}>
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent
-                  onCloseAutoFocus={(event) => {
-                    event.preventDefault();
-                    editor.commands.focus();
-                  }}
-                >
+                <SelectContent>
                   {FONT_SIZES.map((size) => (
                     <SelectItem key={size} value={size} className="tabular-nums">
                       {Number.parseInt(size, 10)}
@@ -735,7 +723,7 @@ function FormatPopover({
 }
 
 /** Insertions stay one labeled grid until the viewport has room for icons. */
-function InsertPopover({ editor }: { editor: Editor }) {
+function InsertPopover({ editor, imageSelected }: { editor: Editor; imageSelected: boolean }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const openRef = useRef(false);
@@ -782,7 +770,7 @@ function InsertPopover({ editor }: { editor: Editor }) {
               />
             }
           />
-          <ImageToolbar editor={editor} variant="tile" onComplete={complete} />
+          <ImageToolbar editor={editor} selected={imageSelected} variant="tile" onComplete={complete} />
           <TableGridPicker editor={editor} variant="tile" onComplete={complete} />
           <SmartGraphicGallery editor={editor} variant="tile" onComplete={complete} />
           <ToolTile

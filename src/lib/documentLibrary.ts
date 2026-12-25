@@ -122,8 +122,11 @@ function updateLibrary<T>(
 }
 
 export class DocumentConflictError extends Error {
-  constructor() {
+  readonly deleted: boolean;
+
+  constructor(deleted = false) {
     super('This document changed in another tab.');
+    this.deleted = deleted;
   }
 }
 
@@ -158,8 +161,8 @@ export function upsertLibraryDocument(
           (existing &&
             (!baseline || existing.content !== baseline.content || existing.name !== baseline.name))
         ) {
-          // Return a conflict without changing either record.
-          return null;
+          // Report the conflict after the transaction completes, without changing either record.
+          return new DocumentConflictError(!existing);
         }
       }
       const document: StoredDocument = {
@@ -187,7 +190,7 @@ export function upsertLibraryDocument(
     },
     options?.writeCurrent ? [STORAGE_KEY] : [],
   ).then((document) => {
-    if (!document) throw new DocumentConflictError();
+    if (document instanceof DocumentConflictError) throw document;
     return document;
   });
 }

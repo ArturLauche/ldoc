@@ -70,7 +70,7 @@ export function LayoutPicker({
           </button>
         ))}
       </div>
-      <div className="grid max-h-[min(22rem,50vh)] grid-cols-2 gap-2 overflow-y-auto overscroll-contain p-0.5 sm:grid-cols-3">
+      <div key={category} className="grid max-h-[min(22rem,50vh)] grid-cols-2 gap-2 overflow-y-auto overscroll-contain p-0.5 sm:grid-cols-3">
         {previews.map(({ layout, preview }) => (
           <LayoutCard
             key={layout.id}

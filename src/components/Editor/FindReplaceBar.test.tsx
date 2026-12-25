@@ -1,5 +1,5 @@
 import { Editor } from '@tiptap/core';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LocaleProvider } from '@/components/locale-provider';
@@ -32,6 +32,23 @@ describe('FindReplaceBar layouts', () => {
     expect(
       screen.queryByRole('button', { name: 'Replace and match case' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('replaces once on Enter and leaves composition events alone', async () => {
+    const user = userEvent.setup();
+    editor = new Editor({
+      extensions: createEditorExtensions(() => ''),
+      content: '<p>cat cat dog</p>',
+    });
+    renderBar(editor, false);
+    await user.type(screen.getByRole('textbox', { name: 'Find' }), 'cat');
+    const replace = screen.getByRole('textbox', { name: 'Replace with' });
+    await user.type(replace, 'bird');
+    fireEvent.keyDown(replace, { key: 'Enter', isComposing: true });
+    expect(editor.getText()).toBe('cat cat dog');
+    await user.keyboard('{Enter}');
+    expect(editor.getText()).toBe('bird cat dog');
+    expect(replace).toHaveFocus();
   });
 
   it('keeps phones to one row until replace is requested', async () => {

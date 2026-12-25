@@ -84,6 +84,13 @@ const ru: TranslationCatalog = {
 
   // Destructive-action confirmations
   unsavedConfirmTitle: 'Несохранённые изменения',
+  discardForNew: 'Отбросить несохранённые изменения и создать документ?',
+  versionRestoreConfirmTitle: 'Восстановить эту версию?',
+  versionRestoreConfirmBody: 'Открытый документ будет заменён вместе с несохранёнными изменениями. Если документ не пуст, сначала будет сохранена резервная копия.',
+  exportInProgress: 'Подготовка к скачиванию…',
+  printFailed: 'Предпросмотр недоступен',
+  printInProgress: 'Подготовка к печати…',
+  documentTooLarge: 'Выберите файл размером до {maxSize} МБ.',
   discardUnsavedChanges: 'Отбросить несохранённые изменения и открыть этот документ?',
   confirmDeleteDocumentTitle: 'Удалить документ?',
   confirmDeleteDocumentBody:
@@ -406,7 +413,7 @@ const ru: TranslationCatalog = {
   versionHistorySaveCurrent: 'Сохранить текущую версию',
   versionHistoryEmptyTitle: 'Сохранённых версий пока нет',
   versionHistoryEmptyHint:
-    'Версии создаются автоматически, пока вы пишете. Вы также можете в любой момент сохранить именованный снимок.',
+    'Версии создаются автоматически во время работы. Вы также можете сохранить текущую версию в любой момент.',
   versionHistorySelectPrompt: 'Выберите версию для просмотра',
   versionSavedToast: 'Версия сохранена',
   versionDeletedToast: 'Версия удалена',

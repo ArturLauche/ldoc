@@ -130,6 +130,7 @@ export const FontPicker = ({
   };
 
   const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       moveActive(activeIndex + 1);
@@ -198,7 +199,7 @@ export const FontPicker = ({
       </PopoverTrigger>
       <PopoverContent
         aria-label={t('toolbarFontFamily')}
-        className="flex w-64 flex-col overflow-hidden p-0"
+        className="flex w-64 max-w-[calc(100vw-1rem)] flex-col overflow-hidden p-0"
         align={align}
         onOpenAutoFocus={(event) => {
           // Keyboard users land in the search field; a tap shows the list
@@ -245,6 +246,7 @@ export const FontPicker = ({
           role="listbox"
           aria-label={t('toolbarFontFamily')}
           onPointerMove={(event) => {
+            if (event.pointerType === 'touch') return;
             const index = optionIndexAt(event.target);
             if (index !== null && index !== activeIndex) moveActive(index);
           }}
@@ -294,7 +296,7 @@ export const FontPicker = ({
               );
             })
           ) : (
-            <p className="px-2 py-8 text-center text-sm text-muted-foreground">{t('fontNoResults')}</p>
+            <p role="status" className="px-2 py-8 text-center text-sm text-muted-foreground">{t('fontNoResults')}</p>
           )}
         </div>
       </PopoverContent>
