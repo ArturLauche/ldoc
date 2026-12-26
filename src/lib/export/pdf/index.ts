@@ -75,9 +75,7 @@ export async function renderPdf(documentModel: ExportDocumentModel, warnings: Wa
   document.setModificationDate(now);
 
   const bytes = await document.save({ useObjectStreams: true });
-  const buffer = new ArrayBuffer(bytes.byteLength);
-  new Uint8Array(buffer).set(bytes);
-  return new Blob([buffer], { type: 'application/pdf' });
+  return new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
 }
 
 /** Embeds each distinct image once; undecodable images fall back to their alt text before layout. */

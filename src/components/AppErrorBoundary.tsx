@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useLocale } from '@/hooks/useLocale';
 import { logError } from '@/lib/logger';
 
-export function LoadError() {
+function LoadError() {
   const { t } = useLocale();
   return (
     <main className="flex min-h-dvh items-center justify-center bg-background px-6">

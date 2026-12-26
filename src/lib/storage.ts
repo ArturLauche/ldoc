@@ -40,7 +40,7 @@ export function detectStorageError(error: unknown): DocumentStorageResult<never>
 
 export function getLocalStorage(): DocumentStorageResult<Storage> {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) {
+    if (!window.localStorage) {
       return storageUnavailable(new Error('localStorage is not available.'));
     }
 
@@ -67,18 +67,6 @@ export function writeStorageItem(key: string, value: string): DocumentStorageRes
 
   try {
     storage.value.setItem(key, value);
-    return { ok: true, value: undefined };
-  } catch (error) {
-    return detectStorageError(error);
-  }
-}
-
-export function removeStorageItem(key: string): DocumentStorageResult<void> {
-  const storage = getLocalStorage();
-  if (!storage.ok) return storage;
-
-  try {
-    storage.value.removeItem(key);
     return { ok: true, value: undefined };
   } catch (error) {
     return detectStorageError(error);
@@ -135,7 +123,6 @@ export function subscribeStorageItem(
   key: string,
   onChange: (value: string | null) => void,
 ): () => void {
-  if (typeof window === 'undefined') return () => {};
   const listener = (event: StorageEvent) => {
     // `key` is null when another tab clears all storage.
     if (event.key === key || event.key === null) onChange(event.key === null ? null : event.newValue);

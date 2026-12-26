@@ -4,7 +4,7 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { cycleMatchIndex, findMatchesInText } from '@/lib/findReplace';
 
-export interface DocumentMatch {
+interface DocumentMatch {
   from: number;
   to: number;
 }
@@ -36,7 +36,7 @@ declare module '@tiptap/core' {
   }
 }
 
-export const searchPluginKey = new PluginKey<SearchPluginState>('lwrite-find-replace');
+const searchPluginKey = new PluginKey<SearchPluginState>('lwrite-find-replace');
 /** Counts navigations that should bring the active match into view. */
 const revealPluginKey = new PluginKey<number>('lwrite-find-reveal');
 
@@ -97,7 +97,7 @@ function recomputeState(
   };
 }
 
-const emptySearchState: Omit<SearchPluginState, 'decorations'> & { decorations: DecorationSet } = {
+const emptySearchState: SearchPluginState = {
   query: '',
   caseSensitive: false,
   activeIndex: 0,

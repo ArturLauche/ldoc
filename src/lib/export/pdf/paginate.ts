@@ -43,7 +43,18 @@ function nextKeepTarget(atoms: Atom[], index: number): number {
 
 export function paginate(galley: Galley, pageHeight: number): Page[] {
   const pages: Page[] = [{ atoms: [], decorations: [] }];
-  const placements = new Map<Atom, { page: number; top: number }>();
+  // Keyed by the galley atom a placement derives from: a split table places
+  // copies of its original atom on several pages, and repeated header rows
+  // place copies of the header atoms on continuation pages.
+  const placements = new Map<Atom, { page: number; top: number; height: number }[]>();
+  const originOf = new Map<Atom, Atom>();
+  const origin = (atom: Atom): Atom => originOf.get(atom) ?? atom;
+  const record = (atom: Atom, top: number) => {
+    const key = origin(atom);
+    const list = placements.get(key) ?? [];
+    list.push({ page: pages.length - 1, top, height: atom.height });
+    placements.set(key, list);
+  };
   const atoms = galley.atoms.slice();
   // Every page starts at its first atom's content, its collapsed margin dropped:
   // the first page too, like the editor and the HTML export (`:first-child`).
@@ -53,11 +64,11 @@ export function paginate(galley: Galley, pageHeight: number): Page[] {
     pages.push({ atoms: [], decorations: [] });
     offset = atom.y - atom.insetBefore;
   };
-  const fits = (atom: Atom, extra = 0) => bottomOf(atom) - offset + extra <= pageHeight + EPSILON;
+  const fits = (atom: Atom) => bottomOf(atom) - offset <= pageHeight + EPSILON;
   const place = (atom: Atom) => {
     const top = atom.y - offset;
     pages[pages.length - 1].atoms.push({ atom, top });
-    placements.set(atom, { page: pages.length - 1, top });
+    record(atom, top);
   };
 
   for (let index = 0; index < atoms.length; index += 1) {
@@ -79,7 +90,7 @@ export function paginate(galley: Galley, pageHeight: number): Page[] {
       // Orphans: never leave only the first line of a paragraph at a page bottom.
       if (line === 0 && next?.kind === 'line' && !fits(next)) breakBefore = true;
       // Widows: never carry only the last line to the next page.
-      if (line === count - 2 && line >= 2 && next?.kind === 'line' && fits(atom) && !fits(next)) breakBefore = true;
+      if (line === count - 2 && line >= 2 && next?.kind === 'line' && !fits(next)) breakBefore = true;
     }
 
     if (atom.kind === 'table' && !fits(atom) && atom.height > pageHeight - repeatedHeaderHeight(galley, atom)) {
@@ -87,11 +98,13 @@ export function paginate(galley: Galley, pageHeight: number): Page[] {
       let room = pageHeight - (atom.y - offset);
       if (hasContent && room < 60) {
         newPage(atom);
-        offset -= placeHeaders(galley, atom, pages, offset);
+        offset -= placeHeaders(galley, atom, pages, offset, record);
         room = pageHeight - (atom.y - offset);
       }
       const split = splitTable(atom, room);
       if (split) {
+        originOf.set(split[0], origin(atom));
+        originOf.set(split[1], origin(atom));
         place(split[0]);
         atoms.splice(index + 1, 0, split[1]);
         continue;
@@ -100,29 +113,30 @@ export function paginate(galley: Galley, pageHeight: number): Page[] {
 
     if (breakBefore) {
       newPage(atom);
-      if (atom.kind === 'table' && !atom.header) offset -= placeHeaders(galley, atom, pages, offset);
+      if (atom.kind === 'table' && !atom.header) offset -= placeHeaders(galley, atom, pages, offset, record);
     }
     place(atom);
   }
 
   galley.decorations.forEach((decoration) => {
-    const byPage = new Map<number, { top: number; bottom: number; first: boolean; last: boolean }>();
+    const byPage = new Map<number, { top: number; bottom: number }>();
     for (let index = decoration.first; index <= decoration.last; index += 1) {
-      const placement = placements.get(galley.atoms[index]);
-      if (!placement) continue;
-      const atom = galley.atoms[index];
-      const entry = byPage.get(placement.page) ?? { top: Infinity, bottom: -Infinity, first: false, last: false };
-      entry.top = Math.min(entry.top, placement.top);
-      entry.bottom = Math.max(entry.bottom, placement.top + atom.height);
-      entry.first ||= index === decoration.first;
-      entry.last ||= index === decoration.last;
-      byPage.set(placement.page, entry);
+      for (const placement of placements.get(galley.atoms[index]) ?? []) {
+        const entry = byPage.get(placement.page) ?? { top: Infinity, bottom: -Infinity };
+        entry.top = Math.min(entry.top, placement.top);
+        entry.bottom = Math.max(entry.bottom, placement.top + placement.height);
+        byPage.set(placement.page, entry);
+      }
     }
+    if (byPage.size === 0) return;
+    const pageNumbers = [...byPage.keys()];
+    const firstPage = Math.min(...pageNumbers);
+    const lastPage = Math.max(...pageNumbers);
     byPage.forEach((entry, page) => {
       pages[page].decorations.push({
         decoration,
-        top: entry.top - (entry.first ? decoration.padTop : 0),
-        bottom: entry.bottom + (entry.last ? decoration.padBottom : 0),
+        top: entry.top - (page === firstPage ? decoration.padTop : 0),
+        bottom: entry.bottom + (page === lastPage ? decoration.padBottom : 0),
       });
     });
   });
@@ -136,20 +150,27 @@ function repeatedHeaderHeight(galley: Galley, atom: TableAtom): number {
 }
 
 /** Repeats a table's header rows at the top of a continuation page; returns their height. */
-function placeHeaders(galley: Galley, atom: TableAtom, pages: Page[], offset: number): number {
+function placeHeaders(
+  galley: Galley,
+  atom: TableAtom,
+  pages: Page[],
+  offset: number,
+  record: (header: TableAtom, top: number) => void,
+): number {
   const headers = galley.tableHeaders.get(atom.tableId);
   if (!headers?.length) return 0;
   const page = pages[pages.length - 1];
   let top = 0;
   headers.forEach((header) => {
-    page.atoms.push({ atom: { ...header, y: offset + top, gapBefore: 0 }, top });
+    page.atoms.push({ atom: { ...header, y: offset + top }, top });
+    record(header, top);
     top += header.height;
   });
   return top;
 }
 
 /** Splits a table row group so the first part is at most `available` px tall. */
-export function splitTable(atom: TableAtom, available: number): [TableAtom, TableAtom] | null {
+function splitTable(atom: TableAtom, available: number): [TableAtom, TableAtom] | null {
   if (available <= 24) return null;
   // Cut where every cell can break between atoms.
   let cut = available;
@@ -180,14 +201,12 @@ export function splitTable(atom: TableAtom, available: number): [TableAtom, Tabl
     tail.push({ ...cell, y: 0, height: cell.y + cell.height - cut, contentOffset: cell.contentOffset - (cut - cell.y) });
   });
   return [
-    { ...atom, height: cut, cells: head, rowLines: atom.rowLines.filter((line) => line < cut), keepWithNext: false },
+    { ...atom, height: cut, cells: head, keepWithNext: false },
     {
       ...atom,
       y: atom.y + cut,
       height: atom.height - cut,
       cells: tail,
-      rowLines: atom.rowLines.filter((line) => line > cut).map((line) => line - cut),
-      gapBefore: 0,
       header: false,
     },
   ];

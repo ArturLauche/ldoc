@@ -43,10 +43,6 @@ export class BoundedCache<T> {
     this.entries.clear();
     this.total = 0;
   }
-
-  get size(): number {
-    return this.total;
-  }
 }
 
 /** Runs `task` over `items` with at most `limit` tasks in flight, preserving result order. */

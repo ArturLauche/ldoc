@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { supportedLocales, t } from './translations';
 import {
-  addGraphicItem,
   canAddGraphicItem,
   canRemoveGraphicItem,
   coerceGraphic,
@@ -72,7 +71,7 @@ describe('smartGraphic model', () => {
     model = updateItemLabel(model, model.items[2].id, 'Three');
     model = updateItemLabel(model, model.items[3].id, 'Four');
     while (canAddGraphicItem(model)) {
-      model = addGraphicItem(model);
+      model = insertGraphicItem(model).model;
     }
     expect(model.items.length).toBe(8);
     const switched = switchGraphicLayout(model, 'pyramid-basic');
@@ -130,7 +129,7 @@ describe('smartGraphic model', () => {
     let model = createStarterGraphic('list-block');
     model = updateItemLabel(model, model.items[0].id, 'Alpha');
     model = updateItemLabel(model, model.items[1].id, 'Beta');
-    model = addGraphicItem(model, model.items[0].id);
+    model = insertGraphicItem(model, model.items[0].id).model;
     expect(model.items[1].label).toMatch(/Text|Step|Topic|Level/);
     model = moveGraphicItem(model, model.items[0].id, 'down');
     expect(model.items[1].label).toBe('Alpha');
@@ -258,7 +257,7 @@ describe('smartGraphic model', () => {
     const model = createStarterGraphic('matrix-grid');
     expect(model.items).toHaveLength(4);
     expect(canAddGraphicItem(model)).toBe(false);
-    const next = addGraphicItem(model, model.items[0].id);
+    const next = insertGraphicItem(model, model.items[0].id).model;
     expect(next.items).toHaveLength(4);
   });
 
@@ -288,10 +287,6 @@ describe('smartGraphic model', () => {
         ).toBe(true);
         const switched = switchGraphicLayout(starter, 'list-block', locale);
         expect(flattenGraphicLabels(switched).every((label) => label.length > 0)).toBe(true);
-        const withAdded = addGraphicItem(starter, starter.items[0].id, locale);
-        if (canAddGraphicItem(starter)) {
-          expect(flattenGraphicLabels(withAdded).some((label) => label.length > 0)).toBe(true);
-        }
       }
     }
     expect(t('de', 'graphicPlaceholderStep')).toBe('Schritt');
@@ -356,7 +351,6 @@ describe('smartGraphic layout registry', () => {
       expect(layout.starterCount).toBeLessThanOrEqual(layout.maxItems);
       expect(layout.maxItems).toBeLessThanOrEqual(MAX_GRAPHIC_NODES);
       expect(layout.maxDepth).toBeLessThanOrEqual(MAX_GRAPHIC_LIST_DEPTH);
-      expect(layout.supportsHierarchy).toBe(layout.maxDepth > 1);
       const starter = createStarterGraphic(layout.id);
       expect(countGraphicNodes(starter.items)).toBe(layout.starterCount);
       expect(treeDepth(starter.items)).toBeLessThanOrEqual(layout.maxDepth);

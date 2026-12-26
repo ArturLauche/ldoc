@@ -482,7 +482,7 @@ export function useDocumentSession(editor: Editor | null) {
       if (latest) return loadDocument(latest);
       toast.error(tRef.current('externalDocumentMissing'));
     } catch {
-      toast.error(tRef.current('saveFailed'));
+      toast.error(tRef.current('loadFailed'));
     }
     return false;
   }, [loadDocument]);

@@ -109,10 +109,9 @@ export const SmartGraphic = Node.create({
     return {
       selectSmartGraphicItem:
         (id) =>
-        ({ tr, dispatch }) => {
+        ({ dispatch }) => {
           if (dispatch) {
             this.storage.activeItemId = id;
-            tr.setMeta('smartGraphicActiveId', id);
           }
           return true;
         },

@@ -60,7 +60,7 @@ export const VersionHistory = ({
     readError: boolean;
   }>({ versions: [], readError: false });
   const [loading, setLoading] = useState(true);
-  const [selectedVersion, setSelectedVersion] = useState<StoredVersion | null>(versions[0] ?? null);
+  const [selectedVersion, setSelectedVersion] = useState<StoredVersion | null>(null);
   const [restoring, setRestoring] = useState(false);
   // Relative dates count from the latest read, so a version saved while the
   // panel is open reads "now" rather than minutes in the future.

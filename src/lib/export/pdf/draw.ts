@@ -499,11 +499,7 @@ function drawMarker(canvas: PageCanvas, marker: ListMarker, originX: number, bas
 }
 
 function drawDecoration(canvas: PageCanvas, decoration: Decoration, top: number, bottom: number, originX: number): void {
-  if (decoration.kind === 'quote-bar') {
-    canvas.fillRect(originX + decoration.x, top, decoration.width, bottom - top, decoration.color);
-  } else {
-    canvas.fillRect(originX + decoration.x, top, decoration.width, bottom - top, decoration.color, decoration.radius);
-  }
+  canvas.fillRect(originX + decoration.x, top, decoration.width, bottom - top, decoration.color, decoration.radius);
 }
 
 function drawImageAtom(canvas: PageCanvas, atom: ImageAtom, originX: number, top: number): void {
@@ -531,7 +527,7 @@ function drawGraphicAtom(canvas: PageCanvas, atom: GraphicAtom, originX: number,
 }
 
 /** Draws a captured Smart Graphic scene at (x, y) px with `scale`. */
-export function drawScene(canvas: PageCanvas, scene: GraphicScene, x: number, y: number, scale: number): void {
+function drawScene(canvas: PageCanvas, scene: GraphicScene, x: number, y: number, scale: number): void {
   const map = (px: number, py: number): [number, number] => canvas.map(x + px * scale, y + py * scale);
   const visit = (items: SceneItem[]) => {
     items.forEach((item) => {
@@ -708,7 +704,7 @@ function drawTableAtom(canvas: PageCanvas, atom: TableAtom, originX: number, top
 }
 
 /** Draws a (nested) galley; `clipRange` limits atoms to a vertical range (split table cells). */
-export function drawGalley(canvas: PageCanvas, galley: Galley, originX: number, originY: number, clipRange?: { from: number; to: number }): void {
+function drawGalley(canvas: PageCanvas, galley: Galley, originX: number, originY: number, clipRange?: { from: number; to: number }): void {
   galley.decorations.forEach((decoration) => {
     const first = galley.atoms[decoration.first];
     const last = galley.atoms[decoration.last];
@@ -722,7 +718,7 @@ export function drawGalley(canvas: PageCanvas, galley: Galley, originX: number, 
   });
 }
 
-export function drawAtom(canvas: PageCanvas, atom: Atom, originX: number, top: number): void {
+function drawAtom(canvas: PageCanvas, atom: Atom, originX: number, top: number): void {
   switch (atom.kind) {
     case 'line': {
       drawLine(canvas, atom.line, atom.runs, originX + atom.x, top);

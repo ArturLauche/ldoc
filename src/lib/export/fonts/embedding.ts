@@ -32,7 +32,7 @@ const WEIGHT_NAMES: Record<number, string> = {
   900: 'Black',
 };
 
-export function weightName(weight: number): string {
+function weightName(weight: number): string {
   return WEIGHT_NAMES[Math.round(weight / 100) * 100] ?? 'Regular';
 }
 
@@ -53,8 +53,7 @@ function mostUsed(counts: Map<number, number>, predicate: (weight: number) => bo
 // it only depends on its inputs: repeated exports reuse it.
 const faceCache = new BoundedCache<EmbeddedFace>(24 * 1024 * 1024, (face) => face.bytes.byteLength);
 
-function buildFace(fonts: LoadedFont[], family: string, weight: number, familyName: string, styleName: string, bold: boolean): EmbeddedFace | null {
-  if (!fonts.length) return null;
+function buildFace(fonts: LoadedFont[], family: string, weight: number, familyName: string, styleName: string, bold: boolean): EmbeddedFace {
   const key = [family, weight, familyName, styleName, bold, ...fonts.map((font) => font.key)].join('|');
   const cached = faceCache.get(key);
   if (cached) return cached;
@@ -110,12 +109,10 @@ export function wordFaces(registry: ExportFontRegistry): Map<string, { regular?:
     const regularWeight = mostUsed(usage.counts, (weight) => weight < 600) ?? 400;
     const boldWeight = mostUsed(usage.counts, (weight) => weight >= 600);
     const regularFonts = fontsAt(registry, usage.family, regularWeight);
-    const regular = regularFonts[0] ? buildFace(regularFonts, family, regularFonts[0].renderWeight, family, 'Regular', false) : null;
-    if (regular) entry.regular = regular;
+    if (regularFonts[0]) entry.regular = buildFace(regularFonts, family, regularFonts[0].renderWeight, family, 'Regular', false);
     if (boldWeight !== null) {
       const boldFonts = fontsAt(registry, usage.family, boldWeight);
-      const bold = boldFonts[0] ? buildFace(boldFonts, family, boldFonts[0].renderWeight, family, 'Bold', true) : null;
-      if (bold) entry.bold = bold;
+      if (boldFonts[0]) entry.bold = buildFace(boldFonts, family, boldFonts[0].renderWeight, family, 'Bold', true);
     }
     if (entry.regular || entry.bold) result.set(family, entry);
   });
@@ -140,15 +137,16 @@ export function odfFaces(registry: ExportFontRegistry): EmbeddedFace[] {
       if (!weight || seen.has(weight)) return;
       seen.add(weight);
       const standard = weight === 400 || weight === 700;
-      const face = buildFace(
-        fonts,
-        family,
-        weight,
-        standard ? family : `${family} ${weightName(weight)}`,
-        standard ? (weight === 700 ? 'Bold' : 'Regular') : 'Regular',
-        weight >= 600,
+      faces.push(
+        buildFace(
+          fonts,
+          family,
+          weight,
+          standard ? family : `${family} ${weightName(weight)}`,
+          standard ? (weight === 700 ? 'Bold' : 'Regular') : 'Regular',
+          weight >= 600,
+        ),
       );
-      if (face) faces.push(face);
     });
   });
   return faces;

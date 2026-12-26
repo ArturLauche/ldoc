@@ -9,9 +9,8 @@ import { DOCUMENT_STYLE, type PageGeometry } from '../typography';
  * properties, so builders here keep that order explicitly.
  */
 
-export const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
-export const R_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const R_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 
 /** CSS px → twentieths of a point. */
 export const twips = (px: number) => Math.round(px * 15);
@@ -30,13 +29,13 @@ export interface Relationship {
 }
 
 export const RELATIONSHIP_TYPES = {
-  styles: `${REL}/styles`,
-  numbering: `${REL}/numbering`,
-  settings: `${REL}/settings`,
-  fontTable: `${REL}/fontTable`,
-  hyperlink: `${REL}/hyperlink`,
-  image: `${REL}/image`,
-  font: `${REL}/font`,
+  styles: `${R_NS}/styles`,
+  numbering: `${R_NS}/numbering`,
+  settings: `${R_NS}/settings`,
+  fontTable: `${R_NS}/fontTable`,
+  hyperlink: `${R_NS}/hyperlink`,
+  image: `${R_NS}/image`,
+  font: `${R_NS}/font`,
 } as const;
 
 export function relationshipsXml(relationships: Relationship[]): string {
@@ -60,8 +59,6 @@ export function contentTypesXml(extensions: Set<string>): string {
     xml: 'application/xml',
     png: 'image/png',
     jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    svg: 'image/svg+xml',
     odttf: 'application/vnd.openxmlformats-officedocument.obfuscatedFont',
   };
   const used = ['rels', 'xml', ...Array.from(extensions)].filter((extension, index, all) => all.indexOf(extension) === index);
@@ -105,8 +102,8 @@ export function fontTableXml(entries: FontTableEntry[]): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:fonts xmlns:w="${W_NS}" xmlns:r="${R_NS}">${fonts}</w:fonts>`;
 }
 
-/** Run properties in schema order: rFonts, b, i, strike, color, sz, shd, u. */
-export function styleRunProperties(options: { font?: string; bold?: boolean; italic?: boolean; color?: string; size?: number; underline?: boolean }): string {
+/** Run properties in schema order: rFonts, b, i, color, sz, u. */
+function styleRunProperties(options: { font?: string; bold?: boolean; italic?: boolean; color?: string; size?: number; underline?: boolean }): string {
   const parts: string[] = [];
   if (options.font) {
     const font = escapeXmlAttr(options.font);
@@ -157,10 +154,6 @@ export class NumberingRegistry {
     this.instances.push({ id, kind, level, start });
     this.byList.set(list, id);
     return id;
-  }
-
-  get empty(): boolean {
-    return this.instances.length === 0;
   }
 
   xml(): string {

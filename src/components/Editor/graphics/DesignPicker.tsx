@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { Check } from 'lucide-react';
 import { useLocale } from '@/hooks/useLocale';
 import {
@@ -83,7 +82,7 @@ export function DesignPicker({
               className={optionClass(item === style)}
             >
               <span aria-hidden="true" className="lwrite-graphic-canvas flex w-full justify-center p-1" data-color={colorSet}>
-                <span className="block h-4 w-full rounded" style={solidTone(item, 0) as CSSProperties} />
+                <span className="block h-4 w-full rounded" style={solidTone(item, 0)} />
               </span>
               <span className="truncate">{t(STYLE_KEYS[item])}</span>
               {item === style ? <SelectedMark /> : null}

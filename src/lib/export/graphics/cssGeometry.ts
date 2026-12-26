@@ -137,7 +137,7 @@ export function clipPathShape(value: string, x: number, y: number, width: number
   return null;
 }
 
-export interface ParsedBoxShadow extends SceneShadow {
+interface ParsedBoxShadow extends SceneShadow {
   inset: boolean;
 }
 
@@ -182,6 +182,7 @@ export function parseLinearGradient(value: string, x: number, y: number, width: 
   const match = value.match(/linear-gradient\((.*)\)/s);
   if (!match) return null;
   const parts = splitTopLevel(match[1], ',');
+  if (parts.length === 0) return null;
   let angle = 180;
   if (/^-?[\d.]+(deg|turn|rad)$/.test(parts[0]) || parts[0].startsWith('to ')) {
     const head = parts.shift() as string;

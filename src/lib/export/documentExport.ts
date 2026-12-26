@@ -8,8 +8,6 @@ import { EDITOR_COLUMN_WIDTH, pageGeometry } from './typography';
 import { WarningCollector } from './warnings';
 import type { ExportDocumentModel, ExportDocumentOptions, ExportFormat, ExportResult } from './types';
 
-export type { ExportDocumentOptions, ExportFormat, ExportResult } from './types';
-
 const EXPORT_FORMATS: readonly ExportFormat[] = ['txt', 'html', 'rtf', 'docx', 'odt', 'pdf'];
 const MAX_EXPORT_HTML_CHARACTERS = 5_000_000;
 

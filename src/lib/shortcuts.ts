@@ -6,7 +6,6 @@
 type NavigatorWithUAData = Navigator & { userAgentData?: { platform?: string } };
 
 export function isApplePlatform(): boolean {
-  if (typeof navigator === 'undefined') return false;
   const platform =
     (navigator as NavigatorWithUAData).userAgentData?.platform || navigator.platform || '';
   return /mac|iphone|ipad|ipod/i.test(platform) || /\b(Macintosh|iPhone|iPad)\b/.test(navigator.userAgent);

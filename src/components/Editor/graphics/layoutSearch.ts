@@ -3,7 +3,7 @@ import type { TranslationKey } from '@/lib/translations';
 import { GRAPHIC_CATEGORY_KEYS, GRAPHIC_LAYOUT_HINT_KEYS, GRAPHIC_LAYOUT_KEYS } from '../smartGraphicLabels';
 
 /** Case- and accent-insensitive form for matching ("Prozeß" ~ "prozess" is out of scope). */
-export function normalizeSearchText(value: string): string {
+function normalizeSearchText(value: string): string {
   return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 }
 

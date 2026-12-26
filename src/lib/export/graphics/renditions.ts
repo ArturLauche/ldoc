@@ -52,7 +52,7 @@ export function frameScene(scene: GraphicScene): GraphicScene {
 }
 
 /** Rasterizes an SVG with the browser; null outside a browser. */
-export async function rasterizeSvg(svg: string, width: number, height: number, scale = RASTER_SCALE): Promise<PreparedExportImage | null> {
+async function rasterizeSvg(svg: string, width: number, height: number, scale = RASTER_SCALE): Promise<PreparedExportImage | null> {
   if (typeof document === 'undefined' || typeof Image === 'undefined' || /jsdom/i.test(navigator.userAgent)) return null;
   const factor = Math.min(scale, Math.sqrt(MAX_RASTER_PIXELS / Math.max(1, width * height)));
   const pixelWidth = Math.max(1, Math.round(width * factor));
