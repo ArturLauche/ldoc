@@ -9,7 +9,6 @@ export type ResolvedTheme = 'light' | 'dark';
  */
 export const THEME_STORAGE_KEY = 'theme';
 export const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)';
-export const THEME_PREFERENCES: readonly ThemePreference[] = ['system', 'light', 'dark'];
 
 /** Browser chrome matches the app bar (the `--card` token of each theme). */
 export const THEME_CHROME_COLORS: Record<ResolvedTheme, string> = {

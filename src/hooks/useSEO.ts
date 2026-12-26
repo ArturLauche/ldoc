@@ -58,7 +58,7 @@ const upsertMeta = (selector: string, attributes: Record<string, string>) => {
   }
 
   Object.entries(attributes).forEach(([key, value]) => {
-    element?.setAttribute(key, value);
+    element.setAttribute(key, value);
   });
 };
 
@@ -76,7 +76,7 @@ const upsertLink = (selector: string, attributes: Record<string, string>) => {
   }
 
   Object.entries(attributes).forEach(([key, value]) => {
-    element?.setAttribute(key, value);
+    element.setAttribute(key, value);
   });
 };
 

@@ -44,7 +44,7 @@ const swatchClass = (selected: boolean) =>
     selected && 'ring-2 ring-selected ring-offset-1 ring-offset-popover',
   );
 
-/** Fill of the cell at the selection (header or body cell). */
+/** Whether every cell of the row is a header cell. */
 function isHeaderRow(row: ProseMirrorNode | null | undefined): boolean {
   if (!row) return false;
   let header = true;
@@ -54,6 +54,7 @@ function isHeaderRow(row: ProseMirrorNode | null | undefined): boolean {
   return header;
 }
 
+/** Fill of the cell at the selection (header or body cell). */
 function cellBackground(nodes: SelectionNodes): string | undefined {
   const value: unknown =
     nodes.attributes('tableCell').backgroundColor ?? nodes.attributes('tableHeader').backgroundColor;

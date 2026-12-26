@@ -9,7 +9,7 @@ import { isGradient, type GraphicScene, type PathCommand, type SceneItem, type S
  * identically without the fonts installed.
  */
 
-export interface SvgOptions {
+interface SvgOptions {
   title?: string;
   description?: string;
   /** Returns SVG path data for a text item (in scene coordinates), or null to keep `<text>`. */
@@ -31,7 +31,7 @@ let svgCounter = 0;
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
-export function pathData(path: PathCommand[]): string {
+function pathData(path: PathCommand[]): string {
   return path
     .map((command) => {
       switch (command[0]) {

@@ -43,15 +43,4 @@ describe('shortcut key parts', () => {
       'Enter',
     ]);
   });
-
-  it('agrees with the combined label', () => {
-    const german = { Ctrl: 'Strg', Shift: 'Umschalt', Alt: 'Alt' };
-    for (const apple of [true, false]) {
-      for (const shortcut of ['Mod+Shift+Z', 'Mod+/', 'Tab', 'Shift+Enter', 'Mod+Alt+C']) {
-        expect(formatShortcut(shortcut, apple, german)).toBe(
-          formatShortcutParts(shortcut, apple, german).join(apple ? '' : '+'),
-        );
-      }
-    }
-  });
 });

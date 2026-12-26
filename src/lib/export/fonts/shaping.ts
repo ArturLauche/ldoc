@@ -52,7 +52,7 @@ function fontCovers(font: LoadedFont, grapheme: string): boolean {
   return true;
 }
 
-export function pickFont(
+function pickFont(
   grapheme: string,
   resolution: FaceResolution,
   fallback: LoadedFont | null,

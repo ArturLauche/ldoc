@@ -79,7 +79,7 @@ export function useRovingToolbar(ref: RefObject<HTMLElement | null>) {
       if (!(event.key in next)) return;
       event.preventDefault();
       const target = items[(next[event.key] + items.length) % items.length];
-      target?.focus();
+      target.focus();
     },
     [ref],
   );

@@ -95,7 +95,7 @@ export async function renderDocx(documentModel: ExportDocumentModel, warnings: W
   if (fontRelationships.length) zip.file('word/_rels/fontTable.xml.rels', relationshipsXml(fontRelationships));
   fontFiles.forEach((file) => zip.file(file.path, file.bytes));
   // Images and fonts are already compressed formats: store them as they are.
-  writer.media.forEach((entry) => zip.file(entry.path, entry.bytes, entry.extension === 'svg' ? {} : { compression: 'STORE' }));
+  writer.media.forEach((entry) => zip.file(entry.path, entry.bytes, { compression: 'STORE' }));
 
   return zip.generateAsync({
     type: 'blob',

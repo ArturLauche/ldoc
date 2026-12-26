@@ -52,10 +52,16 @@ export function bidiLevels(text: string, base: BidiDirection): number[] {
   }
 
   // Combining marks follow the preceding character; at the start they follow
-  // the paragraph direction.
-  for (let index = 0; index < types.length; index += 1) {
-    if (types[index] !== 'N' || !MARK.test(text[index] ?? '')) continue;
-    types[index] = index > 0 ? types[index - 1] : base === 'rtl' ? 'R' : 'L';
+  // the paragraph direction. Tested per code point so supplementary-plane
+  // marks (e.g. variation selectors) inherit as a pair, not per surrogate half.
+  for (let index = 0; index < text.length; ) {
+    const codePoint = text.codePointAt(index) as number;
+    const units = codePoint > 0xffff ? 2 : 1;
+    if (types[index] === 'N' && MARK.test(String.fromCodePoint(codePoint))) {
+      const inherited = index > 0 ? types[index - 1] : base === 'rtl' ? 'R' : 'L';
+      for (let unit = 0; unit < units; unit += 1) types[index + unit] = inherited;
+    }
+    index += units;
   }
 
   // Resolve neutral runs between strong text. Numbers count as RTL for this
@@ -104,9 +110,6 @@ export function bidiLevels(text: string, base: BidiDirection): number[] {
         // European numbers after RTL text are embedded in the RTL run (level
         // 2); after LTR text they stay left-to-right (level 0).
         level = base === 'rtl' || lastStrong === 'R' ? 2 : 0;
-        break;
-      case 'B':
-        level = baseLevel;
         break;
       default:
         level = baseLevel;

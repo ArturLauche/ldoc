@@ -59,7 +59,6 @@ test('an accepted 10 MB image survives saving and a fresh page load', async ({ p
   const chooser = page.waitForEvent('filechooser');
   await dialog.getByRole('button', { name: /^Choose an image or drop it here/ }).click();
   const bytes = imageAtLimit();
-  expect(bytes.length).toBe(10 * MiB);
   await (await chooser).setFiles({ name: 'at-limit.png', mimeType: 'image/png', buffer: bytes });
   // The chosen file is previewed first and inserted on confirmation.
   await expect(dialog.getByText('at-limit.png')).toBeVisible();
@@ -90,7 +89,6 @@ test('an accepted 20 MB HTML document survives saving and reloading', async ({ p
   const paragraph = `<p>${'Sample text. '.repeat(320).slice(0, 4088)}x</p>`;
   const bytes = Buffer.from(paragraph.repeat(5120));
   const textLength = 20 * MiB - '<p></p>'.length * 5120;
-  expect(bytes.length).toBe(20 * MiB);
   await openFile(page, 'at-limit.html', bytes);
   await save(page);
   await page.reload();

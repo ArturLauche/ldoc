@@ -15,7 +15,6 @@ import type {
   ExportCodeBlock,
   ExportGraphicBlock,
   ExportImageBlock,
-  ExportInlineRun,
   ExportListBlock,
   ExportTableBlock,
   ExportTextBlock,
@@ -45,8 +44,6 @@ interface AtomBase {
   /** Top of the atom on the galley, px. */
   y: number;
   height: number;
-  /** Collapsed margin above the atom; dropped at a page top. */
-  gapBefore: number;
   /** Padding above the atom inside its container; kept at a page top. */
   insetBefore: number;
   /** Padding below the atom that must stay on the same page. */
@@ -60,7 +57,7 @@ export interface LineAtom extends AtomBase {
   x: number;
   line: LayoutLine;
   runs: StyledRun[];
-  paragraph: { id: number; index: number; count: number };
+  paragraph: { index: number; count: number };
   marker?: ListMarker;
   heading?: { level: 1 | 2 | 3; text: string };
 }
@@ -79,7 +76,6 @@ export interface GraphicAtom extends AtomBase {
   width: number;
   scene: GraphicScene;
   scale: number;
-  alt: string;
   marker?: ListMarker;
 }
 
@@ -108,8 +104,6 @@ export interface TableAtom extends AtomBase {
   tableId: number;
   borders: 'visible' | 'hidden';
   cells: PlacedCell[];
-  /** Horizontal grid lines (row boundaries) inside the atom, px from its top. */
-  rowLines: number[];
   /** Leading rows of header cells, repeated when the table continues on a new page. */
   header?: boolean;
   marker?: ListMarker;
@@ -152,8 +146,6 @@ interface Frame {
   listDepth: number;
   bulletDepth: number;
   quote: boolean;
-  /** Kind of the outermost list when it is a direct child of the document. */
-  rootList?: 'ordered' | 'bullet';
   cell?: { header: boolean; color?: string; align?: ExportAlignment };
 }
 
@@ -167,7 +159,6 @@ export interface GalleyEnvironment extends InlineEnvironment {
 }
 
 let tableCounter = 0;
-let paragraphCounter = 0;
 
 class GalleyBuilder {
   readonly atoms: Atom[] = [];
@@ -185,13 +176,12 @@ class GalleyBuilder {
     readonly keepLeadingMargin: boolean,
   ) {}
 
-  /** Collapses pending margins with `top` and returns the gap before the next box. */
-  advance(top: number): number {
+  /** Collapses pending margins with `top` and advances past the gap. */
+  advance(top: number): void {
     const gap = this.atoms.length || this.keepLeadingMargin ? Math.max(this.pendingBottom, this.pendingTop, top) : Math.max(this.pendingTop, top);
     this.y += gap;
     this.pendingTop = 0;
     this.pendingBottom = 0;
-    return gap;
   }
 
   push<T extends Atom>(atom: T): T {
@@ -252,7 +242,6 @@ function layoutBlocks(builder: GalleyBuilder, blocks: ExportBlock[], frame: Fram
       last: index === blocks.length - 1,
       previous: blocks[index - 1],
       listDepth: frame.listDepth,
-      ...(frame.rootList ? { rootList: frame.rootList } : {}),
       inCell: Boolean(frame.cell),
     };
     const margins = blockMargins(block, context);
@@ -271,7 +260,6 @@ function layoutBlocks(builder: GalleyBuilder, blocks: ExportBlock[], frame: Fram
           ...(rtl ? { width: frame.width - inner } : { x: frame.x + inner, width: frame.width - inner }),
           container: 'blockquote',
           quote: true,
-          rootList: undefined,
         });
         if (builder.atoms.length > first) {
           builder.decorations.push({
@@ -305,8 +293,8 @@ function layoutBlocks(builder: GalleyBuilder, blocks: ExportBlock[], frame: Fram
         layoutGraphic(builder, block, frame, margins);
         break;
       case 'horizontal-rule': {
-        const gap = builder.advance(margins.top);
-        builder.push({ kind: 'rule', x: frame.x, width: frame.width, y: builder.y, height: DOCUMENT_STYLE.rule.width, gapBefore: gap, insetBefore: 0, insetAfter: 0 });
+        builder.advance(margins.top);
+        builder.push({ kind: 'rule', x: frame.x, width: frame.width, y: builder.y, height: DOCUMENT_STYLE.rule.width, insetBefore: 0, insetAfter: 0 });
         builder.y += DOCUMENT_STYLE.rule.width;
         builder.pendingBottom = margins.bottom;
         break;
@@ -327,10 +315,9 @@ function layoutText(
     const href = run.link?.href ? followableHref(run.link.href, builder.env.warnings) : undefined;
     return { text, style, ...(href ? { href } : {}) };
   });
-  const gap = builder.advance(margins.top);
+  builder.advance(margins.top);
   const align = block.align ?? frame.cell?.align;
   const top = builder.y;
-  let lineTop = top;
   // A full-width float leaves no room beside it: text continues below.
   if (builder.slot(frame, top, 1).width < 60) builder.y = builder.floatBottom(top);
   const lines = layoutInline(builder.env, runs, {
@@ -341,8 +328,7 @@ function layoutText(
     slotWidth: frame.width,
     slotAt: (offset, height) => builder.slot(frame, builder.y + offset, height),
   });
-  lineTop = builder.y;
-  const id = (paragraphCounter += 1);
+  let lineTop = builder.y;
   const headingText = block.type === 'heading' ? block.runs.map((run) => run.text).join('').trim() : '';
   lines.forEach((line, index) => {
     builder.push({
@@ -352,10 +338,9 @@ function layoutText(
       runs,
       y: lineTop,
       height: line.height,
-      gapBefore: index === 0 ? gap : 0,
       insetBefore: 0,
       insetAfter: 0,
-      paragraph: { id, index, count: lines.length },
+      paragraph: { index, count: lines.length },
       ...(block.type === 'heading' ? { keepWithNext: true } : {}),
       ...(block.type === 'heading' && index === 0 && headingText ? { heading: { level: block.level ?? 1, text: headingText } } : {}),
     });
@@ -376,7 +361,6 @@ function layoutList(builder: GalleyBuilder, list: ExportListBlock, frame: Frame,
   const indent = DOCUMENT_STYLE.list.indent + DOCUMENT_STYLE.list.itemPadding;
   const rtl = builder.env.direction === 'rtl';
   const bulletDepth = list.ordered ? frame.bulletDepth : frame.bulletDepth + 1;
-  const rootList = frame.container === 'root' ? (list.ordered ? 'ordered' : 'bullet') : frame.rootList;
   const itemMargins = listItemMargins(Boolean(frame.cell));
   const context = textContext(frame);
   const markerStyle = {
@@ -402,7 +386,6 @@ function layoutList(builder: GalleyBuilder, list: ExportListBlock, frame: Frame,
       container: 'list-item',
       listDepth: frame.listDepth + 1,
       bulletDepth,
-      ...(rootList ? { rootList } : {}),
     });
     builder.pendingMarker = undefined;
     builder.pendingBottom = Math.max(builder.pendingBottom, itemMargins.bottom);
@@ -433,7 +416,7 @@ function expandTabs(text: string): string {
 
 function layoutCode(builder: GalleyBuilder, block: ExportCodeBlock, frame: Frame, margins: { top: number; bottom: number }): void {
   const style = DOCUMENT_STYLE.codeBlock;
-  const gap = builder.advance(margins.top);
+  builder.advance(margins.top);
   const context: TextContext = { kind: 'code-block' };
   const base = textBaseStyle(context);
   const runs: StyledRun[] = styledRuns({ runs: [{ text: expandTabs(block.text) || ' ', marks: {} }], context }).map(({ text, style: runStyle }) => ({
@@ -451,7 +434,6 @@ function layoutCode(builder: GalleyBuilder, block: ExportCodeBlock, frame: Frame
   });
   const first = builder.atoms.length;
   let lineTop = top + style.paddingY;
-  const id = (paragraphCounter += 1);
   lines.forEach((line, index) => {
     builder.push({
       kind: 'line',
@@ -460,10 +442,9 @@ function layoutCode(builder: GalleyBuilder, block: ExportCodeBlock, frame: Frame
       runs,
       y: lineTop,
       height: line.height,
-      gapBefore: index === 0 ? gap : 0,
       insetBefore: index === 0 ? style.paddingY : 0,
       insetAfter: index === lines.length - 1 ? style.paddingY : 0,
-      paragraph: { id, index, count: lines.length },
+      paragraph: { index, count: lines.length },
     });
     lineTop += line.height;
   });
@@ -483,7 +464,7 @@ function layoutCode(builder: GalleyBuilder, block: ExportCodeBlock, frame: Frame
 }
 
 /** Display size of an image: % of the column, else natural CSS px, scaled down to fit width and page. */
-export function imageDisplaySize(image: ExportImageBlock, available: number, pageHeight: number): { width: number; height: number } {
+function imageDisplaySize(image: ExportImageBlock, available: number, pageHeight: number): { width: number; height: number } {
   if (!image.prepared) return { width: 0, height: 0 };
   let width = image.widthPercent ? (available * image.widthPercent) / 100 : Math.min(image.prepared.width, available);
   width = Math.min(width, available);
@@ -512,7 +493,7 @@ function layoutImage(
     // Floats do not collapse margins and take the next line position.
     const top = builder.y + builder.pendingBottom + margins.top;
     const x = image.float === 'left' ? frame.x : frame.x + frame.width - width;
-    builder.push({ kind: 'image', x, width, image, y: top, height, gapBefore: 0, insetBefore: 0, insetAfter: 0 });
+    builder.push({ kind: 'image', x, width, image, y: top, height, insetBefore: 0, insetAfter: 0 });
     builder.floats.push({
       top: top - margins.top,
       bottom: top + height + margins.bottom,
@@ -521,11 +502,11 @@ function layoutImage(
     });
     return;
   }
-  const gap = builder.advance(margins.top);
+  builder.advance(margins.top);
   const slot = besideFloats(builder, frame, height);
   const x = frame.x + slot.inset + (slot.width - Math.min(width, slot.width)) / 2;
   const scale = Math.min(1, slot.width / width);
-  builder.push({ kind: 'image', x, width: width * scale, image, y: builder.y, height: height * scale, gapBefore: gap, insetBefore: 0, insetAfter: 0 });
+  builder.push({ kind: 'image', x, width: width * scale, image, y: builder.y, height: height * scale, insetBefore: 0, insetAfter: 0 });
   builder.y += height * scale;
   builder.pendingBottom = margins.bottom;
 }
@@ -540,20 +521,18 @@ function besideFloats(builder: GalleyBuilder, frame: Frame, height: number): Lin
   return slot;
 }
 
-const FRAME = DOCUMENT_STYLE.graphic;
-
 function layoutGraphic(builder: GalleyBuilder, graphic: ExportGraphicBlock, frame: Frame, margins: { top: number; bottom: number }): void {
   if (!graphic.scene) {
     builder.env.warnings.add('graphic-layout-simplified');
     // The text takes the drawing's place and margins (the cell scale stays with frame.cell).
     builder.pendingTop = Math.max(builder.pendingTop, margins.top);
-    layoutBlocks(builder, graphicToFallbackBlocks(graphic), { ...frame, container: 'graphic', rootList: undefined });
+    layoutBlocks(builder, graphicToFallbackBlocks(graphic), { ...frame, container: 'graphic' });
     builder.pendingBottom = Math.max(builder.pendingBottom, margins.bottom);
     return;
   }
-  const gap = builder.advance(margins.top);
+  builder.advance(margins.top);
   const slot = besideFloats(builder, frame, 100);
-  const chrome = (FRAME.padding + FRAME.borderWidth) * 2;
+  const chrome = (DOCUMENT_STYLE.graphic.padding + DOCUMENT_STYLE.graphic.borderWidth) * 2;
   const inner = Math.max(0, slot.width - chrome);
   // A cell narrower than the frame still draws upright: a negative scale
   // would mirror the scene instead of shrinking it.
@@ -568,10 +547,8 @@ function layoutGraphic(builder: GalleyBuilder, graphic: ExportGraphicBlock, fram
     width,
     scene: graphic.scene,
     scale,
-    alt: graphic.title,
     y: builder.y,
     height,
-    gapBefore: gap,
     insetBefore: 0,
     insetAfter: 0,
   });
@@ -590,7 +567,7 @@ function prefixSums(values: number[]): number[] {
 
 function layoutTable(builder: GalleyBuilder, table: ExportTableBlock, frame: Frame, margins: { top: number; bottom: number }): void {
   const style = DOCUMENT_STYLE.table;
-  const gap = builder.advance(margins.top);
+  builder.advance(margins.top);
   const grid = buildTableGrid(table);
   const slot = besideFloats(builder, frame, 100);
   const widths = resolveColumnWidths(table, grid.columnCount, slot.width, style.minColumnWidth);
@@ -662,7 +639,7 @@ function layoutTable(builder: GalleyBuilder, table: ExportTableBlock, frame: Fra
   })();
 
   const headerAtoms: TableAtom[] = [];
-  groups.forEach((group, groupIndex) => {
+  groups.forEach((group) => {
     const top = rowY[group.from];
     const height = rowY[group.to + 1] - top;
     const cells: PlacedCell[] = cellLayouts
@@ -681,7 +658,6 @@ function layoutTable(builder: GalleyBuilder, table: ExportTableBlock, frame: Fra
           contentOffset: 0,
         };
       });
-    const rowLines = rowY.slice(group.from + 1, group.to + 1).map((value) => value - top);
     const atom = builder.push({
       kind: 'table',
       x: tableX,
@@ -689,10 +665,8 @@ function layoutTable(builder: GalleyBuilder, table: ExportTableBlock, frame: Fra
       tableId,
       borders: table.borders === 'hidden' ? 'hidden' : 'visible',
       cells,
-      rowLines,
       y: builder.y + top,
       height,
-      gapBefore: groupIndex === 0 ? gap : 0,
       insetBefore: 0,
       insetAfter: 0,
       ...(group.to < headerRows ? { header: true, keepWithNext: true } : {}),
@@ -704,4 +678,3 @@ function layoutTable(builder: GalleyBuilder, table: ExportTableBlock, frame: Fra
   builder.pendingBottom = margins.bottom;
 }
 
-export type { ExportInlineRun };

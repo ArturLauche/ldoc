@@ -96,7 +96,7 @@ function tableChecksum(bytes: Uint8Array): number {
 }
 
 /** Writes the table directory, padding and the `head` checksum adjustment. */
-export function assembleSfnt(tables: Map<string, Uint8Array>): Uint8Array {
+function assembleSfnt(tables: Map<string, Uint8Array>): Uint8Array {
   const tags = Array.from(tables.keys()).sort();
   const numTables = tags.length;
   const entrySelector = Math.floor(Math.log2(numTables));
@@ -142,7 +142,7 @@ interface ContourPoint {
 }
 
 /** Converts a fontkit outline back into TrueType contours (quadratic splines). */
-export function pathToContours(commands: FontkitPathCommand[]): ContourPoint[][] {
+function pathToContours(commands: FontkitPathCommand[]): ContourPoint[][] {
   const contours: ContourPoint[][] = [];
   let current: ContourPoint[] = [];
   let pen = { x: 0, y: 0 };
@@ -252,7 +252,7 @@ const Y_SAME_OR_POSITIVE = 0x20;
 const OVERLAP_SIMPLE = 0x40;
 
 /** Encodes one simple glyph (`numberOfContours >= 1`) without hinting instructions. */
-export function encodeSimpleGlyph(contours: ContourPoint[][], overlap = false): { bytes: Uint8Array; bounds: GlyphBounds; points: number } {
+function encodeSimpleGlyph(contours: ContourPoint[][], overlap = false): { bytes: Uint8Array; bounds: GlyphBounds; points: number } {
   const points = contours.flat();
   const bounds = boundsOf(points);
   const writer = new ByteWriter();

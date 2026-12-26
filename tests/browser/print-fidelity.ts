@@ -71,7 +71,7 @@ export const ENGLISH_LABELS: PrintLabels = {
   pdf: 'PDF document (.pdf)',
 };
 
-export interface PrintCapture {
+interface PrintCapture {
   /** The frame's document HTML, after the app's pre-print preparation passes. */
   html: string;
   framePrints: number;
@@ -125,21 +125,21 @@ export async function renderPrintedPdf(html: string, options: { printBackground?
   }
 }
 
-export interface TextLine {
+interface TextLine {
   y: number;
   x: number;
   end: number;
   text: string;
 }
 
-export interface TextItem {
+interface TextItem {
   x: number;
   end: number;
   y: number;
   text: string;
 }
 
-export interface AnalyzedPage {
+interface AnalyzedPage {
   width: number;
   height: number;
   lines: TextLine[];
@@ -245,7 +245,7 @@ export async function analyzePdf(page: Page, bytes: Buffer): Promise<AnalyzedPdf
   }, bytes.toString('base64'));
 }
 
-export interface PixelDiff {
+interface PixelDiff {
   changedFraction: number;
   meanDelta: number;
   /** Largest 8×8 average block difference (antialiasing noise cancels; layout drift stays). */
@@ -370,7 +370,7 @@ export async function comparePdfPixels(
   );
 }
 
-export interface FidelityOptions {
+interface FidelityOptions {
   /**
    * Compare per-page text, line counts and line positions. Scripts the app's
    * PDF export draws as rasterized glyphs (no embedded font covers them)
@@ -396,25 +396,25 @@ export function expectFidelity(
   const pooledMaxLimit = options.pooledMaxLimit ?? 220;
   expect(exported.pageCount, `${label}: page count`).toBe(printed.pageCount);
   if (printed.pages.length === 0) return;
-  const width = printed.pages[0]?.width ?? 0;
-  const height = printed.pages[0]?.height ?? 0;
+  const width = printed.pages[0].width;
+  const height = printed.pages[0].height;
   expect(width, `${label}: page width`).toBeGreaterThan(0);
   // Browsers may quantize paper sizes at print time (Chromium's A4 is
   // 594.96pt, a tenth of a millimetre under ISO A4); geometry parity keeps a
   // half-point of slack for that, nothing more.
-  expect(Math.abs((exported.pages[0]?.width ?? 0) - width), `${label}: page width parity`).toBeLessThanOrEqual(0.5);
-  expect(Math.abs((exported.pages[0]?.height ?? 0) - height), `${label}: page height parity`).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(exported.pages[0].width - width), `${label}: page width parity`).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(exported.pages[0].height - height), `${label}: page height parity`).toBeLessThanOrEqual(0.5);
   const pageCount = Math.min(printed.pages.length, exported.pages.length);
   for (let index = 0; index < pageCount; index += 1) {
-    const printedPage = printed.pages[index] as AnalyzedPage;
-    const exportedPage = exported.pages[index] as AnalyzedPage;
+    const printedPage = printed.pages[index];
+    const exportedPage = exported.pages[index];
     if (strictText) {
       expect(printedPage.text, `${label}: page ${index + 1} text`).toBe(exportedPage.text);
       expect(printedPage.lines.length, `${label}: page ${index + 1} line count`).toBe(exportedPage.lines.length);
       const lines = Math.min(printedPage.lines.length, exportedPage.lines.length);
       for (let line = 0; line < lines; line += 1) {
-        const printedLine = printedPage.lines[line] as TextLine;
-        const exportedLine = exportedPage.lines[line] as TextLine;
+        const printedLine = printedPage.lines[line];
+        const exportedLine = exportedPage.lines[line];
         expect(Math.abs(printedLine.y - exportedLine.y), `${label}: page ${index + 1} line ${line + 1} y`).toBeLessThanOrEqual(2);
         expect(Math.abs(printedLine.x - exportedLine.x), `${label}: page ${index + 1} line ${line + 1} x`).toBeLessThanOrEqual(2);
       }
@@ -422,7 +422,7 @@ export function expectFidelity(
     const diff = diffs[index];
     // Antialiasing noise survives the pooled comparison in single digits; a
     // layout shift moves whole blocks.
-    expect(diff?.pooledMean ?? 0, `${label}: page ${index + 1} pooled mean`).toBeLessThan(pooledMeanLimit);
-    expect(diff?.pooledMax ?? 0, `${label}: page ${index + 1} pooled max`).toBeLessThan(pooledMaxLimit);
+    expect(diff.pooledMean, `${label}: page ${index + 1} pooled mean`).toBeLessThan(pooledMeanLimit);
+    expect(diff.pooledMax, `${label}: page ${index + 1} pooled max`).toBeLessThan(pooledMaxLimit);
   }
 }

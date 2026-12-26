@@ -172,7 +172,7 @@ export class ExportFontRegistry {
     }
     for (const char of text) {
       const codePoint = char.codePointAt(0) as number;
-      if (codePoint > 0x20 || codePoint === 0x20) codePoints.add(codePoint);
+      if (codePoint >= 0x20) codePoints.add(codePoint);
     }
     entry.counts.set(style.weight, (entry.counts.get(style.weight) ?? 0) + text.length);
   }

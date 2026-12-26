@@ -1,4 +1,3 @@
-/// <reference types="vitest" />
 import { loadEnv } from 'vite';
 import { staticPages } from './build/staticPages.ts';
 import { defineConfig } from 'vitest/config';

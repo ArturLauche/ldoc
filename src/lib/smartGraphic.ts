@@ -1,9 +1,9 @@
 import { t, type Locale, type TranslationKey } from '@/lib/translations';
 
-export const SMART_GRAPHIC_VERSION = 1 as const;
+const SMART_GRAPHIC_VERSION = 1 as const;
 export const MAX_GRAPHIC_JSON_LENGTH = 20_000;
-export const MAX_GRAPHIC_LABEL_LENGTH = 200;
-export const MAX_GRAPHIC_TITLE_LENGTH = 120;
+const MAX_GRAPHIC_LABEL_LENGTH = 200;
+const MAX_GRAPHIC_TITLE_LENGTH = 120;
 export const MAX_GRAPHIC_NODES = 12;
 export const MAX_GRAPHIC_LIST_DEPTH = 4;
 
@@ -98,11 +98,6 @@ export interface SmartGraphicLayoutDefinition {
   sequential: boolean;
   /** Starter tree for layouts whose structure matters; otherwise flat placeholders. */
   starter?: readonly GraphicStarterNode[];
-}
-
-export interface GraphicOutlineItem {
-  label: string;
-  children: GraphicOutlineItem[];
 }
 
 export const SMART_GRAPHIC_CATEGORIES: readonly SmartGraphicCategory[] = [
@@ -210,7 +205,7 @@ export const SMART_GRAPHIC_LAYOUT_IDS: readonly SmartGraphicLayoutId[] = SMART_G
 
 const LAYOUT_BY_ID = new Map(SMART_GRAPHIC_LAYOUTS.map((layout) => [layout.id, layout]));
 
-export function isSmartGraphicLayoutId(value: unknown): value is SmartGraphicLayoutId {
+function isSmartGraphicLayoutId(value: unknown): value is SmartGraphicLayoutId {
   return typeof value === 'string' && LAYOUT_BY_ID.has(value as SmartGraphicLayoutId);
 }
 
@@ -236,7 +231,7 @@ export const GRAPHIC_PLACEHOLDER_KEYS: Record<GraphicPlaceholderKind, Translatio
   milestone: 'graphicPlaceholderMilestone',
 };
 
-export function placeholderLabel(
+function placeholderLabel(
   kind: GraphicPlaceholderKind,
   index: number,
   locale: Locale = 'en',
@@ -249,13 +244,13 @@ export function placeholderKindAt(layout: SmartGraphicLayoutDefinition, depth: n
   return depth > 1 ? (layout.childPlaceholderKind ?? layout.placeholderKind) : layout.placeholderKind;
 }
 
-export function createGraphicId(): string {
+function createGraphicId(): string {
   const random = Math.random().toString(36).slice(2, 10);
   const stamp = Date.now().toString(36).slice(-6);
   return `g${stamp}${random}`.slice(0, 24);
 }
 
-export function createGraphicItem(label = '', children: SmartGraphicItem[] = []): SmartGraphicItem {
+function createGraphicItem(label = '', children: SmartGraphicItem[] = []): SmartGraphicItem {
   return {
     id: createGraphicId(),
     label: sanitizeGraphicText(label, MAX_GRAPHIC_LABEL_LENGTH),
@@ -392,7 +387,7 @@ export function switchGraphicLayout(model: SmartGraphicModel, layoutId: SmartGra
 
 export function updateGraphicTitle(model: SmartGraphicModel, title: string): SmartGraphicModel {
   return {
-    ...clampGraphic(model),
+    ...clampGraphic(model, { trim: false }),
     title: sanitizeGraphicText(title, MAX_GRAPHIC_TITLE_LENGTH, { trim: false }),
   };
 }
@@ -409,15 +404,11 @@ export function updateGraphicAppearance(
 
 export function updateItemLabel(model: SmartGraphicModel, id: string, label: string): SmartGraphicModel {
   const nextLabel = sanitizeGraphicText(label, MAX_GRAPHIC_LABEL_LENGTH, { trim: false });
-  const normalized = clampGraphic(model);
+  const normalized = clampGraphic(model, { trim: false });
   return {
     ...normalized,
     items: mapItems(normalized.items, (item) => (item.id === id ? { ...item, label: nextLabel } : item)),
   };
-}
-
-export function addGraphicItem(model: SmartGraphicModel, afterId?: string | null, locale: Locale = 'en'): SmartGraphicModel {
-  return insertGraphicItem(model, afterId, locale).model;
 }
 
 /** Adds a sibling after `afterId` (or at the end) and reports the new node's id. */
@@ -486,7 +477,7 @@ export function removeGraphicItem(model: SmartGraphicModel, id: string): SmartGr
   if (!nextItems || nextItems.length === 0) {
     return model;
   }
-  return clampGraphic({ ...model, items: nextItems });
+  return clampGraphic({ ...model, items: nextItems }, { trim: false });
 }
 
 export function moveGraphicItem(model: SmartGraphicModel, id: string, direction: 'up' | 'down'): SmartGraphicModel {
@@ -506,14 +497,14 @@ export function demoteGraphicItem(model: SmartGraphicModel, id: string): SmartGr
   if (!canDemoteGraphicItem(model, id)) return model;
   const layout = getSmartGraphicLayout(model.layoutId);
   const nextItems = demoteInTree(model.items, id, layout.maxDepth, 1);
-  return nextItems ? clampGraphic({ ...model, items: nextItems }) : model;
+  return nextItems ? clampGraphic({ ...model, items: nextItems }, { trim: false }) : model;
 }
 
 export function promoteGraphicItem(model: SmartGraphicModel, id: string): SmartGraphicModel {
   const layout = getSmartGraphicLayout(model.layoutId);
   if (!layout.supportsHierarchy) return model;
   const nextItems = promoteInTree(model.items, id);
-  return nextItems ? clampGraphic({ ...model, items: nextItems }) : model;
+  return nextItems ? clampGraphic({ ...model, items: nextItems }, { trim: false }) : model;
 }
 
 export function canAddGraphicItem(model: SmartGraphicModel): boolean {
@@ -579,14 +570,6 @@ export function findGraphicItemDepth(items: SmartGraphicItem[], id: string, dept
     if (nested !== null) return nested;
   }
   return null;
-}
-
-export function graphicToOutline(model: SmartGraphicModel): { title: string; items: GraphicOutlineItem[] } {
-  const normalized = clampGraphic(model);
-  return {
-    title: normalized.title,
-    items: toOutlineItems(normalized.items),
-  };
 }
 
 export function appendGraphicFallback(doc: Document, element: Element, model: SmartGraphicModel): void {
@@ -770,13 +753,6 @@ function listDOMSpec(items: SmartGraphicItem[]): [string, Record<string, string>
   ];
 }
 
-function toOutlineItems(items: SmartGraphicItem[]): GraphicOutlineItem[] {
-  return items.map((item) => ({
-    label: item.label,
-    children: toOutlineItems(item.children),
-  }));
-}
-
 function mapItems(items: SmartGraphicItem[], mapper: (item: SmartGraphicItem) => SmartGraphicItem): SmartGraphicItem[] {
   return items.map((item) => {
     const mapped = mapper(item);
@@ -876,7 +852,7 @@ function demoteInTree(
 ): SmartGraphicItem[] | null {
   const index = items.findIndex((item) => item.id === id);
   if (index >= 0) {
-    if (index === 0 || depth + itemSubtreeDepth(items[index]) > maxDepth) return items;
+    if (index === 0 || depth + itemSubtreeDepth(items[index]) > maxDepth) return null;
     const previous = items[index - 1];
     const moving = items[index];
     const nextPrevious = { ...previous, children: [...previous.children, moving] };

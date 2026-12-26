@@ -58,12 +58,10 @@ describe('sfnt writer', () => {
   });
 
   it('encodes sparse and supplementary cmap entries', async () => {
-    const fontkit = await loadFontkit();
     const cmap = buildCmap(new Map([[0x41, 3], [0x42, 7], [0x43, 8], [0x1f600, 9]]));
     expect(cmap.length).toBeGreaterThan(40);
     const view = new DataView(cmap.buffer);
     expect(view.getUint16(2)).toBe(4);
-    expect(fontkit).toBeTruthy();
   });
 
   it('writes the maxp table complete through maxComponentDepth', async () => {

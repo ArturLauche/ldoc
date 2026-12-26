@@ -174,8 +174,6 @@ export class DocxBodyWriter {
           parts.push({ xml: () => this.table(block, leaf, scope), table: true });
           break;
         }
-        default:
-          break;
       }
     });
     if (pendingFloats.length) parts.push({ xml: () => `<w:p>${pendingFloats.join('')}</w:p>` });
@@ -462,11 +460,6 @@ export class DocxBodyWriter {
   }
 }
 
-
-/**
- * Spacing: before/after in px; the line is the CSS line box in px ("at least"),
- * `single` for picture paragraphs, or null for the style's default.
- */
 /** Puts a `top` bookmark at the start of the first paragraph. */
 export function withTopBookmark(body: string): string {
   return body.replace(/<w:p>(<w:pPr>.*?<\/w:pPr>)?/, (paragraph) => `${paragraph}<w:bookmarkStart w:id="0" w:name="top"/><w:bookmarkEnd w:id="0"/>`);
@@ -477,6 +470,10 @@ function hairlineParagraph(floats: string[]): string {
   return `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr>${floats.join('')}</w:p>`;
 }
 
+/**
+ * Spacing: before/after in px; the line is the CSS line box in px ("at least"),
+ * `single` for picture paragraphs, or null for the style's default.
+ */
 function spacing(before: number, after: number, line: number | 'single' | null): string {
   const rule =
     line === 'single' ? ' w:line="240" w:lineRule="auto"' : line !== null ? ` w:line="${twips(line)}" w:lineRule="atLeast"` : '';

@@ -1,4 +1,3 @@
-import { sanitizeDocumentHtml } from '@/lib/sanitizeDocumentHtml';
 import {
   assertDocumentSize,
   MAX_DOCUMENT_BYTES,
@@ -40,8 +39,7 @@ function escapeHtmlAttribute(value: string): string {
 
 function textToParagraphHtml(text: string): string {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
-  const normalized = lines.length ? lines : [''];
-  return normalized.map((line) => `<p>${escapeHtml(line)}</p>`).join('');
+  return lines.map((line) => `<p>${escapeHtml(line)}</p>`).join('');
 }
 
 function detectFormat(file: File): SupportedFormat {
@@ -63,7 +61,6 @@ function detectFormat(file: File): SupportedFormat {
   return 'txt';
 }
 
-// Import DOCX using mammoth
 async function importDocx(file: File): Promise<string> {
   const mammoth = await import('mammoth').then((module) => module.default);
   const zip = await openDocumentArchive(await file.arrayBuffer());
@@ -419,7 +416,6 @@ async function convertOdtXmlToHtml(
   return html || '<p></p>';
 }
 
-// Import ODT (OpenDocument Text)
 async function importOdt(file: File): Promise<string> {
   const arrayBuffer = await file.arrayBuffer();
   const zipFile = await openDocumentArchive(arrayBuffer);
@@ -440,7 +436,6 @@ async function importOdt(file: File): Promise<string> {
   });
 }
 
-// Import FODT (Flat OpenDocument Text) - basic support
 async function importFodt(file: File): Promise<string> {
   const text = await file.text();
   const parser = new DOMParser();
@@ -614,7 +609,6 @@ function importRtf(text: string): string {
   return textToParagraphHtml(convertRtfToText(text));
 }
 
-// Main import function
 export async function importDocument(file: File): Promise<ImportResult> {
   assertDocumentSize(file);
 
@@ -632,7 +626,7 @@ export async function importDocument(file: File): Promise<ImportResult> {
         return importFodt(file);
       case 'html':
       case 'htm':
-        return sanitizeDocumentHtml(await file.text());
+        return await file.text();
       case 'rtf':
         return importRtf(await file.text());
       case 'txt':
@@ -647,8 +641,4 @@ export async function importDocument(file: File): Promise<ImportResult> {
     fileName,
     format,
   };
-}
-
-export function getSupportedFormats(): string {
-  return '.txt,.html,.htm,.rtf,.docx,.odt,.ott,.fodt';
 }
