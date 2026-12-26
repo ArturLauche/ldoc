@@ -30,7 +30,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useLocale } from '@/hooks/useLocale';
 import { useScrollFade } from '@/hooks/useScrollFade';
-import { keepEditorFocus } from '@/lib/inputModality';
+import { getInputModality, keepEditorFocus } from '@/lib/inputModality';
 import { cn } from '@/lib/utils';
 import { FontPicker } from './FontPicker';
 import { ImageToolbar } from './ImageToolbar';
@@ -116,6 +116,7 @@ export const MobileToolbar = memo(function MobileToolbar({ editor }: { editor: E
   const state = useToolbarState(editor);
   const lineSpacings = useLineSpacings(t);
   const rootRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [tab, setTab] = useState<FormatTab>('text');
   const mainFadeRef = useScrollFade<HTMLDivElement>();
@@ -140,11 +141,17 @@ export const MobileToolbar = memo(function MobileToolbar({ editor }: { editor: E
 
   useEffect(() => {
     if (!panel) return;
+    const region = document.getElementById(panel === 'format' ? FORMAT_PANEL_ID : INSERT_PANEL_ID);
+    if (getInputModality() === 'keyboard') {
+      const target = panel === 'format' ? '[role="tab"][aria-selected="true"]' : 'button:not(:disabled)';
+      region?.querySelector<HTMLElement>(target)?.focus();
+    }
     const onKeyDown = (event: KeyboardEvent) => {
       // Open menus, popovers and dialogs claim Escape first (Radix prevents
       // the default while dismissing in the capture phase).
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       event.preventDefault();
+      if (region?.contains(document.activeElement)) toggleRef.current?.focus();
       setPanel(null);
     };
     window.addEventListener('keydown', onKeyDown);
@@ -153,7 +160,10 @@ export const MobileToolbar = memo(function MobileToolbar({ editor }: { editor: E
 
   if (!editor || !state) return null;
 
-  const togglePanel = (next: Panel) => setPanel((current) => (current === next ? null : next));
+  const togglePanel = (next: Panel, trigger: HTMLButtonElement) => {
+    toggleRef.current = trigger;
+    setPanel((current) => (current === next ? null : next));
+  };
   // Insertions are one-off: give the room back once focus is in the document.
   const closePanel = () => setPanel(null);
   const run = (command: (chain: ReturnType<Editor['chain']>) => ReturnType<Editor['chain']>) =>
@@ -180,7 +190,7 @@ export const MobileToolbar = memo(function MobileToolbar({ editor }: { editor: E
           className="mobile-panel"
         >
           <Tabs value={tab} onValueChange={(value) => setTab(value as FormatTab)}>
-            <TabsList className="mobile-panel-tabs">
+            <TabsList className="mobile-panel-tabs" aria-label={t('formatPanelLabel')}>
               <TabsTrigger value="text">{t('formatTabText')}</TabsTrigger>
               <TabsTrigger value="color">{t('formatTabColor')}</TabsTrigger>
               <TabsTrigger value="paragraph">{t('formatTabParagraph')}</TabsTrigger>
@@ -202,7 +212,7 @@ export const MobileToolbar = memo(function MobileToolbar({ editor }: { editor: E
                   </Chip>
                 ))}
               </div>
-              <div className="panel-row gap-0.5">
+              <div className="panel-row panel-marks">
                 <BarButton
                   label={t('toolbarUnderline')}
                   pressed={state.underline}
@@ -408,7 +418,7 @@ export const MobileToolbar = memo(function MobileToolbar({ editor }: { editor: E
                 />
               }
             />
-            <ImageToolbar editor={editor} variant="tile" onComplete={closePanel} />
+            <ImageToolbar editor={editor} selected={state.imageSelected} variant="tile" onComplete={closePanel} />
             <TableGridPicker editor={editor} variant="tile" onComplete={closePanel} />
             <SmartGraphicGallery editor={editor} variant="tile" onComplete={closePanel} />
             <ToolTile
@@ -510,7 +520,7 @@ export const MobileToolbar = memo(function MobileToolbar({ editor }: { editor: E
             aria-label={t('formatPanelToggle')}
             aria-expanded={panel === 'format'}
             aria-controls={panel === 'format' ? FORMAT_PANEL_ID : undefined}
-            onClick={() => togglePanel('format')}
+            onClick={(event) => togglePanel('format', event.currentTarget)}
           >
             <Type />
           </Button>
@@ -521,7 +531,7 @@ export const MobileToolbar = memo(function MobileToolbar({ editor }: { editor: E
             aria-label={t('insertPanelToggle')}
             aria-expanded={panel === 'insert'}
             aria-controls={panel === 'insert' ? INSERT_PANEL_ID : undefined}
-            onClick={() => togglePanel('insert')}
+            onClick={(event) => togglePanel('insert', event.currentTarget)}
           >
             <Plus />
           </Button>

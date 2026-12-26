@@ -58,6 +58,7 @@ const WIDTHS: ImageWidth[] = ['25', '50', '75', '100'];
 
 interface ImageToolbarProps {
   editor: Editor | null;
+  selected?: boolean;
   /** `tile`: labeled insert control; `context`: labeled edit control for a selected image. */
   variant?: 'icon' | 'tile' | 'context';
   /** Runs once an image is inserted or updated and focus is back in the document. */
@@ -81,7 +82,7 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; 
   );
 }
 
-export const ImageToolbar = ({ editor, variant = 'icon', onComplete }: ImageToolbarProps) => {
+export const ImageToolbar = ({ editor, selected = false, variant = 'icon', onComplete }: ImageToolbarProps) => {
   const { t } = useLocale();
   const ids = useId();
   const coarsePointer = useMediaQuery('(pointer: coarse)');
@@ -227,7 +228,7 @@ export const ImageToolbar = ({ editor, variant = 'icon', onComplete }: ImageTool
           value={imageAlignment}
           onValueChange={(value) => value && setImageAlignment(normalizeImageAlignment(value))}
           aria-label={t('imageAlignmentLabel')}
-          className="justify-start gap-0.5"
+          className="flex-wrap justify-start gap-0.5"
         >
           <ToggleGroupItem value="left" aria-label={t('toolbarAlignLeft')}>
             <AlignLeft />
@@ -246,7 +247,7 @@ export const ImageToolbar = ({ editor, variant = 'icon', onComplete }: ImageTool
           value={imageWidth}
           onValueChange={(value) => value && setImageWidth(normalizeImageWidth(value))}
           aria-label={t('imageSizeLabel')}
-          className="justify-start gap-0.5"
+          className="flex-wrap justify-start gap-0.5"
         >
           {WIDTHS.map((width) => (
             <ToggleGroupItem key={width} value={width} className="tabular-nums">
@@ -271,15 +272,19 @@ export const ImageToolbar = ({ editor, variant = 'icon', onComplete }: ImageTool
 
   const trigger =
     variant === 'tile' ? (
-      <ToolTile icon={<ImageIcon />} label={t('insertImageShort')} aria-label={t('imageInsertTooltip')} />
+      <ToolTile
+        icon={selected ? <ImageUp /> : <ImageIcon />}
+        label={t('insertImageShort')}
+        aria-label={t(selected ? 'editImage' : 'imageInsertTooltip')}
+      />
     ) : variant === 'context' ? (
       <Button variant="ghost" className="h-10 gap-1.5 px-3">
         <ImageUp />
         <span className="whitespace-nowrap">{t('editImage')}</span>
       </Button>
     ) : (
-      <ToolbarButton label={t('imageInsertTooltip')}>
-        <ImageIcon />
+      <ToolbarButton label={t(selected ? 'editImage' : 'imageInsertTooltip')}>
+        {selected ? <ImageUp /> : <ImageIcon />}
       </ToolbarButton>
     );
 
@@ -329,7 +334,7 @@ export const ImageToolbar = ({ editor, variant = 'icon', onComplete }: ImageTool
           </div>
         ) : (
           <Tabs value={source} onValueChange={(value) => setSource(value as Source)} className="grid gap-4">
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList aria-label={t('imageDialogTitle')} className="grid w-full grid-cols-2">
               <TabsTrigger value="file">
                 <Upload />
                 {t('imageTabUpload')}

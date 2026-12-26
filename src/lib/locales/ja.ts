@@ -83,6 +83,13 @@ const ja: TranslationCatalog = {
 
   // Destructive-action confirmations
   unsavedConfirmTitle: '未保存の変更',
+  discardForNew: '未保存の変更を破棄して、新しいドキュメントを作成しますか？',
+  versionRestoreConfirmTitle: 'このバージョンを復元しますか？',
+  versionRestoreConfirmBody: '未保存の変更を含め、開いているドキュメントが置き換わります。内容がある場合は、先にバックアップを保存します。',
+  exportInProgress: 'ダウンロードを準備中…',
+  printFailed: '印刷プレビューを表示できません',
+  printInProgress: '印刷プレビューを準備中…',
+  documentTooLarge: '{maxSize} MB 以下のファイルを選択してください。',
   discardUnsavedChanges: '未保存の変更を破棄して、このドキュメントを開きますか？',
   confirmDeleteDocumentTitle: 'ドキュメントを削除しますか？',
   confirmDeleteDocumentBody:
@@ -405,7 +412,7 @@ const ja: TranslationCatalog = {
   versionHistorySaveCurrent: '現在のバージョンを保存',
   versionHistoryEmptyTitle: '保存済みのバージョンはまだありません',
   versionHistoryEmptyHint:
-    'バージョンは入力中に自動で作成されます。名前を付けたスナップショットをいつでも保存することもできます。',
+    '編集中は自動的にバージョンが作成されます。現在のバージョンはいつでも手動で保存できます。',
   versionHistorySelectPrompt: 'プレビューするバージョンを選択してください',
   versionSavedToast: 'バージョンを保存しました',
   versionDeletedToast: 'バージョンを削除しました',

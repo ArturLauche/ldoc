@@ -68,6 +68,12 @@ describe('table insert and tools', () => {
     expect(grid).toHaveAttribute('aria-activedescendant', screen.getByTestId('table-picker-cell-2-3').id);
     expect(screen.getByTestId('table-picker-caption')).toHaveTextContent('2 × 3 table');
 
+    expect(screen.getByLabelText('Rows')).toHaveValue(2);
+    expect(screen.getByLabelText('Columns')).toHaveValue(3);
+    grid.style.direction = 'rtl';
+    await user.keyboard('{ArrowLeft}');
+    expect(screen.getByLabelText('Columns')).toHaveValue(4);
+    await user.keyboard('{ArrowRight}');
     await user.keyboard('{Enter}');
     expect(editor.getHTML().match(/<tr/g)?.length).toBe(2);
     expect(editor.getHTML().match(/<th/g)?.length).toBe(3);
@@ -132,6 +138,7 @@ describe('table insert and tools', () => {
     await user.type(rowInput, '2.7');
     await user.clear(colInput);
     await user.type(colInput, '1e1');
+    expect(screen.getByTestId('table-picker-caption')).toHaveTextContent('3 × 10 table');
     await user.click(screen.getByRole('button', { name: 'Insert custom size' }));
 
     expect(editor.getHTML().match(/<tr/g)?.length).toBe(3);

@@ -60,6 +60,21 @@ describe('document library text search', () => {
     expect(screen.getByText('No documents match your search.')).toBeInTheDocument();
   });
 
+  it('shows the matching passage even near the end of a long document', async () => {
+    const user = userEvent.setup();
+    renderLibrary({
+      documents: [{
+        ...DRAFT,
+        updatedAt: '2026-09-01T12:00:20Z',
+        content: '<p>Page one.</p>'.repeat(40) + '<p>Harbour light</p>',
+      }],
+    });
+    await user.type(screen.getByRole('textbox', { name: 'Search saved documents' }), 'harbour');
+    const row = screen.getByRole('button', { name: /^Working document/ });
+    expect(row).toHaveAttribute('aria-current', 'true');
+    expect(row).toHaveTextContent('Harbour light');
+  });
+
   it('keeps focus in the search field after either clear button', async () => {
     const user = userEvent.setup();
     renderLibrary();

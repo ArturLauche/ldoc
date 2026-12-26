@@ -74,6 +74,13 @@ const ar: TranslationCatalog = {
 
   // Destructive-action confirmations
   unsavedConfirmTitle: 'تغييرات غير محفوظة',
+  discardForNew: 'هل تريد تجاهل التغييرات غير المحفوظة وإنشاء مستند جديد؟',
+  versionRestoreConfirmTitle: 'هل تريد استعادة هذا الإصدار؟',
+  versionRestoreConfirmBody: 'سيُستبدل المستند المفتوح بما فيه من تغييرات غير محفوظة. إذا لم يكن المستند فارغًا، فستُحفظ نسخة احتياطية أولًا.',
+  exportInProgress: 'جارٍ تحضير التنزيل…',
+  printFailed: 'معاينة الطباعة غير متاحة',
+  printInProgress: 'جارٍ تحضير معاينة الطباعة…',
+  documentTooLarge: 'اختر ملفًا لا يتجاوز حجمه {maxSize} ميغابايت.',
   discardUnsavedChanges: 'هل تريد تجاهل التغييرات غير المحفوظة وفتح هذا المستند؟',
   confirmDeleteDocumentTitle: 'هل تريد حذف المستند؟',
   confirmDeleteDocumentBody: 'هل تريد حذف «{name}» من مكتبتك المحلية؟ لا يمكن التراجع عن ذلك.',
@@ -393,7 +400,7 @@ const ar: TranslationCatalog = {
   versionHistorySaveCurrent: 'حفظ الإصدار الحالي',
   versionHistoryEmptyTitle: 'لا توجد إصدارات محفوظة بعد',
   versionHistoryEmptyHint:
-    'تُنشأ الإصدارات تلقائيًا أثناء الكتابة. ويمكنك أيضًا حفظ لقطة مسمّاة في أي وقت.',
+    'تُنشأ الإصدارات تلقائيًا أثناء الكتابة. يمكنك أيضًا حفظ الإصدار الحالي في أي وقت.',
   versionHistorySelectPrompt: 'حدد إصدارًا لمعاينته',
   versionSavedToast: 'تم حفظ الإصدار',
   versionDeletedToast: 'تم حذف الإصدار',

@@ -84,6 +84,13 @@ const pt: TranslationCatalog = {
 
   // Destructive-action confirmations
   unsavedConfirmTitle: 'Alterações não salvas',
+  discardForNew: 'Descartar as alterações não salvas e criar um documento?',
+  versionRestoreConfirmTitle: 'Restaurar esta versão?',
+  versionRestoreConfirmBody: 'O documento aberto será substituído, incluindo as alterações não salvas. Se houver conteúdo, uma cópia de segurança será salva antes.',
+  exportInProgress: 'Preparando o download…',
+  printFailed: 'Visualização de impressão indisponível',
+  printInProgress: 'Preparando a visualização de impressão…',
+  documentTooLarge: 'Escolha um arquivo de até {maxSize} MB.',
   discardUnsavedChanges: 'Descartar as alterações não salvas e abrir este documento?',
   confirmDeleteDocumentTitle: 'Excluir documento?',
   confirmDeleteDocumentBody:
@@ -405,7 +412,7 @@ const pt: TranslationCatalog = {
   versionHistorySaveCurrent: 'Salvar versão atual',
   versionHistoryEmptyTitle: 'Nenhuma versão salva ainda',
   versionHistoryEmptyHint:
-    'As versões são criadas automaticamente enquanto você escreve. Você também pode salvar uma versão com nome a qualquer momento.',
+    'As versões são criadas automaticamente enquanto você escreve. Você também pode salvar a versão atual a qualquer momento.',
   versionHistorySelectPrompt: 'Selecione uma versão para visualizar',
   versionSavedToast: 'Versão salva',
   versionDeletedToast: 'Versão excluída',

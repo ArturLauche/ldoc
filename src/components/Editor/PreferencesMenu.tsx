@@ -112,16 +112,18 @@ export function PreferencesMenu({
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="min-w-44">{languages}</DropdownMenuSubContent>
             </DropdownMenuSub>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem inset onSelect={() => onShowShortcuts(triggerRef.current)}>
-              <Keyboard />
-              {t('keyboardShortcuts')}
-              <DropdownMenuShortcut>
-                <ShortcutLabel shortcut={SHORTCUTS.shortcuts} />
-              </DropdownMenuShortcut>
-            </DropdownMenuItem>
           </>
         )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem inset onSelect={() => onShowShortcuts(triggerRef.current)}>
+          <Keyboard />
+          {t('keyboardShortcuts')}
+          {!compact ? (
+            <DropdownMenuShortcut>
+              <ShortcutLabel shortcut={SHORTCUTS.shortcuts} />
+            </DropdownMenuShortcut>
+          ) : null}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

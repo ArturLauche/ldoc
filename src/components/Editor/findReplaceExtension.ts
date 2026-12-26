@@ -116,6 +116,28 @@ function selectMatch(tr: Transaction, match: DocumentMatch): Transaction {
     .scrollIntoView();
 }
 
+// A match can be inside the window yet outside a narrower table scrollport.
+function clippedByAncestor(match: HTMLElement, rect: DOMRect) {
+  for (
+    let parent = match.parentElement;
+    parent && parent !== document.scrollingElement;
+    parent = parent.parentElement
+  ) {
+    const wide = parent.scrollWidth > parent.clientWidth;
+    const tall = parent.scrollHeight > parent.clientHeight;
+    if (!wide && !tall) continue;
+    const style = getComputedStyle(parent);
+    const box = parent.getBoundingClientRect();
+    const left = box.left + parent.clientLeft;
+    const top = box.top + parent.clientTop;
+    const outsideX = rect.left < left || rect.right > left + parent.clientWidth;
+    const outsideY = rect.top < top || rect.bottom > top + parent.clientHeight;
+    if (wide && style.overflowX !== 'visible' && outsideX) return true;
+    if (tall && style.overflowY !== 'visible' && outsideY) return true;
+  }
+  return false;
+}
+
 /**
  * ProseMirror only scrolls to the selection while the DOM selection is inside
  * the editor; during find, focus stays in the find field. So the active match
@@ -123,16 +145,31 @@ function selectMatch(tr: Transaction, match: DocumentMatch): Transaction {
  * header, the docked phone toolbar or the edge of the (keyboard-shortened)
  * viewport.
  */
-function revealActiveMatch(view: EditorView) {
+export function revealActiveMatch(view: EditorView) {
   const match = view.dom.querySelector<HTMLElement>('.search-match--active');
   if (!match || typeof match.scrollIntoView !== 'function') return;
   const rect = match.getBoundingClientRect();
-  const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-  const top = document.querySelector('[data-scroll-inset="top"]')?.getBoundingClientRect().bottom ?? 0;
-  const bottom =
-    document.querySelector('[data-scroll-inset="bottom"]')?.getBoundingClientRect().top ?? viewportHeight;
-  if (rect.top >= top + 8 && rect.bottom <= Math.min(bottom, viewportHeight) - 8) return;
-  match.scrollIntoView({ block: 'center' });
+  const viewport = window.visualViewport;
+  const offset = viewport?.offsetTop ?? 0;
+  const header = document.querySelector('[data-scroll-inset="top"]');
+  const visibleTop = () => Math.max(offset, header?.getBoundingClientRect().bottom ?? 0);
+  const bottom = Math.min(
+    offset + (viewport?.height ?? window.innerHeight),
+    document.querySelector('[data-scroll-inset="bottom"]')?.getBoundingClientRect().top ?? Infinity,
+  );
+  const left = viewport?.offsetLeft ?? 0;
+  const right = left + (viewport?.width ?? window.innerWidth);
+  const verticallyVisible = rect.top >= visibleTop() + 8 && rect.bottom <= bottom - 8;
+  const horizontallyVisible = rect.left >= left && rect.right <= right;
+  if (verticallyVisible && horizontallyVisible && !clippedByAncestor(match, rect)) return;
+  // Let the browser reveal nested scrollers (e.g. wide tables), then account
+  // for the keyboard and dock, which scrollIntoView cannot see.
+  match.scrollIntoView({ block: verticallyVisible ? 'nearest' : 'center', inline: 'nearest' });
+  const centered = match.getBoundingClientRect();
+  const top = visibleTop();
+  if (centered.height && bottom > top && (centered.top < top + 8 || centered.bottom > bottom - 8)) {
+    window.scrollBy(0, (centered.top + centered.bottom - top - bottom) / 2);
+  }
 }
 
 export const FindReplace = Extension.create({

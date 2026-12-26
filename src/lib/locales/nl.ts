@@ -84,6 +84,13 @@ const nl: TranslationCatalog = {
 
   // Destructive-action confirmations
   unsavedConfirmTitle: 'Niet-opgeslagen wijzigingen',
+  discardForNew: 'Niet-opgeslagen wijzigingen verwijderen en een nieuw document maken?',
+  versionRestoreConfirmTitle: 'Deze versie herstellen?',
+  versionRestoreConfirmBody: 'Het geopende document wordt vervangen, inclusief niet-opgeslagen wijzigingen. Als het document inhoud heeft, wordt eerst een veiligheidskopie opgeslagen.',
+  exportInProgress: 'Download voorbereiden…',
+  printFailed: 'Afdrukvoorbeeld niet beschikbaar',
+  printInProgress: 'Afdrukvoorbeeld voorbereiden…',
+  documentTooLarge: 'Kies een bestand van maximaal {maxSize} MB.',
   discardUnsavedChanges: 'Niet-opgeslagen wijzigingen negeren en dit document openen?',
   confirmDeleteDocumentTitle: 'Document verwijderen?',
   confirmDeleteDocumentBody:
@@ -409,7 +416,7 @@ const nl: TranslationCatalog = {
   versionHistorySaveCurrent: 'Huidige versie opslaan',
   versionHistoryEmptyTitle: 'Nog geen opgeslagen versies',
   versionHistoryEmptyHint:
-    'Versies worden automatisch gemaakt terwijl je schrijft. Je kunt ook op elk moment een momentopname met een naam opslaan.',
+    'Tijdens het schrijven worden automatisch versies gemaakt. Je kunt de huidige versie ook op elk moment zelf opslaan.',
   versionHistorySelectPrompt: 'Selecteer een versie om te bekijken',
   versionSavedToast: 'Versie opgeslagen',
   versionDeletedToast: 'Versie verwijderd',

@@ -133,7 +133,9 @@ describe('smart graphic insert and editing', () => {
     await user.click(screen.getByRole('button', { name: 'Insert graphic' }));
     const search = screen.getByRole('searchbox', { name: 'Search layouts' });
 
+    await user.click(screen.getByRole('tab', { name: 'Process' }));
     await user.type(search, 'timeline');
+    expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getAllByTestId('graphic-preview')).toHaveLength(3);
     expect(screen.getByRole('button', { name: 'Alternating Timeline' })).toBeInTheDocument();
 
@@ -147,6 +149,7 @@ describe('smart graphic insert and editing', () => {
     const emptyState = screen.getByText('No layouts match “zzz”.').parentElement as HTMLElement;
     await user.click(within(emptyState).getByRole('button', { name: 'Clear search' }));
     expect(search).toHaveValue('');
+    expect(search).toHaveFocus();
     expect(screen.getAllByTestId('graphic-preview')).toHaveLength(SMART_GRAPHIC_LAYOUTS.length);
   });
 

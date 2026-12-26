@@ -28,6 +28,10 @@ export function SaveStatus({
         ? t('savedLocally')
         : t('localOnly');
 
+  const statusLabel = (
+    <span className="save-status-label sr-only md:not-sr-only md:whitespace-nowrap">{label}</span>
+  );
+
   return (
     <div
       role="status"
@@ -38,7 +42,19 @@ export function SaveStatus({
       )}
     >
       {problem ? (
-        <AlertCircle aria-hidden="true" className="h-3.5 w-3.5" />
+        <button
+          type="button"
+          className="flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-md hover:bg-destructive/10"
+          aria-controls="save-notice"
+          onClick={() => {
+            const notice = document.getElementById('save-notice');
+            notice?.focus({ preventScroll: true });
+            notice?.scrollIntoView({ block: 'center' });
+          }}
+        >
+          <AlertCircle aria-hidden="true" className="size-4" />
+          {statusLabel}
+        </button>
       ) : hasUnsavedChanges ? (
         <Circle aria-hidden="true" className="h-2 w-2 fill-current" />
       ) : lastSaved ? (
@@ -46,7 +62,7 @@ export function SaveStatus({
       ) : (
         <HardDrive aria-hidden="true" className="h-3.5 w-3.5" />
       )}
-      <span className="save-status-label sr-only md:not-sr-only md:whitespace-nowrap">{label}</span>
+      {problem ? null : statusLabel}
     </div>
   );
 }

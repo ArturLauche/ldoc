@@ -105,6 +105,13 @@ function GalleryBody({
   const { t, locale } = useLocale();
   const wide = useMediaQuery('(min-width: 640px)');
   const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const changeQuery = (value: string) => {
+    setQuery(value);
+    // A previous category must not hide a matching layout in another one.
+    if (value.trim()) onTabChange('all');
+    else searchRef.current?.focus();
+  };
   // On phones the categories form a strip; a faded edge shows it scrolls.
   const categoriesRef = useScrollFade<HTMLDivElement>();
 
@@ -157,13 +164,13 @@ function GalleryBody({
       className="flex min-h-0 flex-1 flex-col sm:flex-row"
     >
       {/* Scrolls on short screens (landscape phones) so every category stays reachable. */}
-      <div className="flex shrink-0 flex-col gap-3 border-b border-border px-4 pb-3 pt-4 sm:min-h-0 sm:w-56 sm:overflow-y-auto sm:overscroll-contain sm:border-b-0 sm:border-e sm:bg-muted/40 sm:px-3 sm:py-5">
+      <div className="gallery-filters flex shrink-0 flex-col gap-3 border-b border-border px-4 pb-3 pt-4 sm:min-h-0 sm:w-56 sm:overflow-y-auto sm:overscroll-contain sm:border-b-0 sm:border-e sm:bg-muted/40 sm:px-3 sm:py-5">
         <DialogHeader className="space-y-1 pe-8 sm:px-2 sm:pe-2">
           <DialogTitle>{t('graphicGalleryTitle')}</DialogTitle>
           <DialogDescription className="text-xs sm:text-[0.8125rem]">{t('graphicGalleryDescription')}</DialogDescription>
         </DialogHeader>
         <div className="relative">
-          <SearchField query={query} onQueryChange={setQuery} />
+          <SearchField inputRef={searchRef} query={query} onQueryChange={changeQuery} />
         </div>
         <TabsList
           ref={categoriesRef}
@@ -200,8 +207,8 @@ function GalleryBody({
           >
             {empty ? (
               <div className="flex flex-col items-center gap-3 py-12 text-center text-sm text-muted-foreground">
-                <p>{formatMessage(t('graphicGalleryNoResults'), { query: query.trim() })}</p>
-                <Button variant="outline" size="sm" onClick={() => setQuery('')}>
+                <p role="status" className="wrap-anywhere">{formatMessage(t('graphicGalleryNoResults'), { query: query.trim() })}</p>
+                <Button variant="outline" size="sm" onClick={() => changeQuery('')}>
                   {t('graphicGalleryClearSearch')}
                 </Button>
               </div>
@@ -215,7 +222,11 @@ function GalleryBody({
   );
 }
 
-function SearchField({ query, onQueryChange }: { query: string; onQueryChange: (query: string) => void }) {
+function SearchField({ inputRef, query, onQueryChange }: {
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  query: string;
+  onQueryChange: (query: string) => void;
+}) {
   const { t } = useLocale();
   return (
     <>
@@ -224,6 +235,7 @@ function SearchField({ query, onQueryChange }: { query: string; onQueryChange: (
         className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
       />
       <Input
+        ref={inputRef}
         type="search"
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}

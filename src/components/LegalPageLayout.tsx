@@ -43,7 +43,7 @@ export const LegalPageLayout = ({ copy, locale }: LegalPageLayoutProps) => {
       </header>
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-10 sm:py-14">
-        <article className="legal-prose prose max-w-none prose-headings:font-semibold prose-headings:tracking-tight prose-h1:text-3xl">
+        <article className="legal-prose prose max-w-none prose-headings:font-semibold prose-headings:tracking-tight">
           <h1>{copy.title}</h1>
           <p className="text-sm text-muted-foreground">
             {copy.lastUpdatedLabel}: {siteConfig.lastUpdated}

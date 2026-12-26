@@ -55,6 +55,26 @@ test.describe('desktop toolbar', () => {
     await ready(page);
   });
 
+  test('returns to the style control on Escape and retains the selected text', async ({ page }) => {
+    await setContent(page, '<p>North coast</p>');
+    await selectText(page, { from: 1, to: 6 });
+    const style = page.getByRole('combobox', { name: 'Text style' });
+    await style.press('Enter');
+    await expect(page.getByRole('listbox')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(style).toBeFocused();
+    await page.getByRole('button', { name: 'Bold', exact: true }).click();
+    await expect(editor(page).locator('strong')).toHaveText('North');
+    await editor(page).press('Control+f');
+    const find = page.getByRole('textbox', { name: 'Find', exact: true });
+    await find.fill('coast');
+    await find.press('Control+f');
+    await page.keyboard.type('North');
+    await expect(find).toHaveValue('North');
+    await find.press('Escape');
+    await expect(editor(page)).toBeFocused();
+  });
+
   test('keeps one stable row from small desktop widths to wide screens', async ({ page }) => {
     let baseline: number | undefined;
     for (const width of [640, 768, 1024, 1200, 1280, 1440]) {

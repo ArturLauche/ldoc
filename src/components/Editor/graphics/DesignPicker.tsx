@@ -47,7 +47,7 @@ export function DesignPicker({
   const { t } = useLocale();
   return (
     <div className="space-y-3">
-      <fieldset className="space-y-1.5">
+      <fieldset className="min-w-0 space-y-1.5">
         <legend className="mb-1.5 text-xs font-medium text-muted-foreground">{t('graphicColorSet')}</legend>
         <div className="grid grid-cols-3 gap-1.5">
           {SMART_GRAPHIC_COLOR_SETS.map((item) => (
@@ -64,15 +64,15 @@ export function DesignPicker({
                   <span key={step} className="flex-1" style={{ backgroundColor: `var(--sg-${step})` }} />
                 ))}
               </span>
-              <span className="truncate">{t(COLOR_KEYS[item])}</span>
+              <span className="max-w-full wrap-anywhere">{t(COLOR_KEYS[item])}</span>
               {item === colorSet ? <SelectedMark /> : null}
             </button>
           ))}
         </div>
       </fieldset>
-      <fieldset className="space-y-1.5">
+      <fieldset className="min-w-0 space-y-1.5">
         <legend className="mb-1.5 text-xs font-medium text-muted-foreground">{t('graphicStyle')}</legend>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
           {SMART_GRAPHIC_STYLES.map((item) => (
             <button
               key={item}
@@ -84,7 +84,7 @@ export function DesignPicker({
               <span aria-hidden="true" className="lwrite-graphic-canvas flex w-full justify-center p-1" data-color={colorSet}>
                 <span className="block h-4 w-full rounded" style={solidTone(item, 0)} />
               </span>
-              <span className="truncate">{t(STYLE_KEYS[item])}</span>
+              <span className="max-w-full wrap-anywhere">{t(STYLE_KEYS[item])}</span>
               {item === style ? <SelectedMark /> : null}
             </button>
           ))}

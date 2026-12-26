@@ -82,6 +82,19 @@ test('an accepted 10 MB image survives saving and a fresh page load', async ({ p
   expect(await page.evaluate(() => localStorage.getItem('lwrite-current-doc'))).toBeNull();
 });
 
+test('explains the import limit and preserves the draft after an oversized file', async ({ page }) => {
+  await editor(page).fill('Keep this draft.');
+  const chooser = page.waitForEvent('filechooser');
+  await fileAction(page, 'Open file…');
+  await (await chooser).setFiles({
+    name: 'oversized.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.alloc(20 * MiB + 1),
+  });
+  await expect(page.getByText('Choose a file no larger than 20 MB.')).toBeVisible();
+  await expect(editor(page)).toHaveText('Keep this draft.');
+});
+
 test('an accepted 20 MB HTML document survives saving and reloading', async ({ page }) => {
   test.setTimeout(180_000);
   // Exercise the exact persistence boundary with paragraphs, rather than the
@@ -111,6 +124,31 @@ test('navigation to a legal page flushes edits before the editor is destroyed', 
   await expect(editor(page)).toHaveText('Last edit before route navigation.');
 });
 
+test('keeps the live draft on a failed write and retries from the notice', async ({ page }) => {
+  await editor(page).fill('Field notes to keep');
+  await page.evaluate(() => {
+    const original = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...args) {
+      if (args[1] === 'readwrite') {
+        IDBDatabase.prototype.transaction = original;
+        throw new DOMException('Simulated storage limit', 'QuotaExceededError');
+      }
+      return original.apply(this, args);
+    };
+  });
+  await editor(page).press('Control+s');
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Document could not be saved locally.');
+  await expect(editor(page)).toHaveText('Field notes to keep');
+  await page.getByRole('button', { name: 'Unsaved changes' }).click();
+  await expect(alert).toBeFocused();
+  await alert.getByRole('button', { name: 'Try saving again' }).click();
+  await expect(alert).toHaveCount(0);
+  await page.reload();
+  await ready(page);
+  await expect(editor(page)).toHaveText('Field notes to keep');
+});
+
 test('conflict backups preserve the saved version and live draft without saving', async ({
   page,
   context,
@@ -138,6 +176,114 @@ test('conflict backups preserve the saved version and live draft without saving'
   await other.reload();
   await ready(other);
   await expect(editor(other)).toHaveText('Other tab saved version');
+
+  await page.getByRole('button', { name: 'Unsaved changes' }).click();
+  await expect(page.getByRole('alert')).toBeFocused();
+  await page.getByRole('button', { name: 'Save as a copy' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Saved on this device' })).toBeVisible();
+  await page.reload();
+  await ready(page);
+  await expect(editor(page)).toHaveText('My unsaved draft');
+  await fileAction(page, 'Open from library…');
+  const library = page.getByRole('dialog', { name: 'Document library' });
+  await expect(library).toContainText('Other tab saved version');
+  await expect(library).toContainText('My unsaved draft');
+});
+
+async function fileAction(page: Page, name: string) {
+  await page.getByRole('button', { name: 'File', exact: true }).click();
+  await page.getByRole('menuitem', { name, exact: true }).click();
+}
+
+test('resumes saving the live draft after another tab restores the deleted baseline', async ({
+  page,
+  context,
+}) => {
+  const backup = async () => {
+    await fileAction(page, 'Import and backup');
+    const download = page.waitForEvent('download');
+    await page.getByRole('menuitem', { name: 'Back up library (.json)' }).click();
+    return readFile((await (await download).path())!);
+  };
+  await page.getByRole('textbox', { name: 'Document name', exact: true }).fill('Field notes');
+  await editor(page).fill('Original draft');
+  await save(page);
+  const original = await backup();
+  const { documents } = JSON.parse(original.toString()) as { documents: { id: string }[] };
+  expect(documents).toHaveLength(1);
+
+  const other = await context.newPage();
+  await other.goto('/');
+  await ready(other);
+  await fileAction(other, 'Open from library…');
+  await other.getByRole('button', { name: 'Actions for Field notes' }).click();
+  await other.getByRole('menuitem', { name: 'Delete' }).click();
+  await editor(page).fill('Local edits to keep');
+  await other.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  const notice = page.getByRole('alert');
+  await expect(notice).toContainText('deleted in another tab');
+  await expect(notice.getByRole('button', { name: 'Open saved version' })).toHaveCount(0);
+  const library = other.getByRole('dialog');
+  await expect(library.getByText('Your documents will appear here')).toBeVisible();
+  await library.getByRole('button', { name: 'Close' }).click();
+  await fileAction(other, 'Import and backup');
+  const chooser = other.waitForEvent('filechooser');
+  await other.getByRole('menuitem', { name: 'Import library backup (.json)…' }).click();
+  await (await chooser).setFiles({ name: 'notes.lwrite.json', mimeType: 'application/json', buffer: original });
+  await expect(other.getByText('Library import finished: 1 imported, 0 skipped')).toBeVisible();
+
+  await expect(notice).toHaveCount(0);
+  await expect(editor(page)).toHaveText('Local edits to keep');
+  await expect(page.getByRole('status').filter({ hasText: 'Saved on this device' })).toBeVisible();
+  await page.reload();
+  await ready(page);
+  await expect(editor(page)).toHaveText('Local edits to keep');
+  expect(JSON.parse((await backup()).toString()).documents).toEqual([
+    expect.objectContaining({ id: documents[0].id, name: 'Field notes', content: '<p>Local edits to keep</p>' }),
+  ]);
+});
+
+test('reopens the library without the last failed search and duplicates a saved document', async ({ page }) => {
+  await page.getByRole('textbox', { name: 'Document name', exact: true }).fill('Coast');
+  await editor(page).fill('Field notes from the harbour.');
+  await save(page);
+  await fileAction(page, 'Open from library…');
+  const search = page.getByRole('textbox', { name: 'Search saved documents' });
+  await search.fill('missing');
+  await expect(page.getByText('No documents match your search.')).toBeVisible();
+  await search.press('Escape');
+  await expect(page.getByRole('button', { name: 'File', exact: true })).toBeFocused();
+  await fileAction(page, 'Open from library…');
+  await expect(search).toHaveValue('');
+  await page.getByRole('button', { name: 'Actions for Coast' }).click();
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+  await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(2);
+});
+
+test('previews the version just saved and protects edits on restore', async ({ page }) => {
+  await editor(page).fill('Original field notes');
+  await save(page);
+  await editor(page).fill('Revised field notes');
+  await fileAction(page, 'Version history');
+  const history = page.getByRole('dialog', { name: 'Version history' });
+  const preview = history.locator('.document-preview');
+  await expect(preview).toContainText('Original field notes');
+  await history.getByRole('button', { name: 'Save current version' }).click();
+  await expect(preview).toContainText('Revised field notes');
+  await expect(history.getByRole('status')).toHaveText('Version saved');
+  await history.getByRole('button', { name: /Automatic/ }).click();
+  await history.getByRole('button', { name: 'Restore', exact: true }).click();
+  const confirm = page.getByRole('alertdialog', { name: 'Restore this version?' });
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(editor(page)).toHaveText('Revised field notes');
+  await history.getByRole('button', { name: 'Restore', exact: true }).click();
+  await confirm.getByRole('button', { name: 'Restore' }).click();
+  await expect(history).toHaveCount(0);
+  await expect(editor(page)).toHaveText('Original field notes');
+  await fileAction(page, 'Version history');
+  await history.getByRole('button', { name: /Safety copy/ }).click();
+  await expect(preview).toHaveText('Revised field notes');
 });
 
 test('DOCX and ODT still round-trip through the bounded archive importer', async ({ page }) => {

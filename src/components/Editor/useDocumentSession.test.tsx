@@ -224,6 +224,7 @@ describe('document session safety', () => {
       await getLibraryDocuments();
     });
     expect(result.current.hasExternalChanges).toBe(true);
+    expect(result.current.deletedExternally).toBe(true);
     await act(async () => {
       expect(await result.current.saveDocument()).toBe(false);
     });
@@ -239,7 +240,36 @@ describe('document session safety', () => {
       expect(await result.current.saveDocument()).toBe(false);
     });
     expect(result.current.hasExternalChanges).toBe(true);
+    expect(result.current.deletedExternally).toBe(true);
     expect(await getLibraryDocuments()).toEqual([]);
+  });
+
+  it.each([
+    { name: 'Revised title', content: '<p>Original</p>' },
+    { name: 'Draft', content: '<p>Revised body</p>' },
+  ])('keeps the conflict when the restored record differs from the baseline: %o', async (change) => {
+    const original = await seed();
+    const result = await setup();
+    await storeItem(LIBRARY_STORAGE_KEY, '[]');
+    await act(async () => {
+      editor.commands.setContent('<p>My changes</p>');
+      expect(await result.current.saveDocument()).toBe(false);
+    });
+    expect(result.current.deletedExternally).toBe(true);
+    const restored = { ...original, ...change };
+    await storeItem(LIBRARY_STORAGE_KEY, JSON.stringify([restored]));
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+      await getLibraryDocuments();
+    });
+    expect(result.current.deletedExternally).toBe(false);
+    expect(result.current.hasExternalChanges).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
+      expect(await result.current.saveDocument()).toBe(false);
+    });
+    expect(await getLibraryDocuments()).toEqual([restored]);
+    expect(editor.getText()).toBe('My changes');
   });
 
   it('recovers a startup draft that has no library entry', async () => {

@@ -79,6 +79,36 @@ test.describe('document export', () => {
     await expect(page.locator('.lwrite-graphic-node')).toBeVisible();
   });
 
+  test('offers to edit the selected image from the toolbar', async ({ page }) => {
+    const pixel = editor(page).getByRole('img', { name: 'Pixel' });
+    await pixel.click();
+    await page.getByRole('button', { name: 'Edit image', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Edit image' });
+    await dialog.getByLabel('Alt text (optional)').fill('Updated description');
+    await dialog.getByRole('button', { name: 'Update image' }).click();
+    await expect(editor(page).getByRole('img', { name: 'Updated description' })).toBeVisible();
+    await expect(editor(page)).toBeFocused();
+  });
+
+  test('downloads the draft as it was when export began', async ({ page }) => {
+    let resume!: () => void;
+    const pending = new Promise<void>((resolve) => { resume = resolve; });
+    await page.route('**/assets/documentExport-*.js', async (route) => {
+      await pending;
+      await route.continue();
+    });
+    const download = exportAs(page, 'txt');
+    try {
+      await expect(page.getByText('Preparing download…')).toBeVisible();
+      await setContent(page, '<p>Newer edits</p>');
+    } finally {
+      resume();
+    }
+    const { bytes } = await download;
+    expect(bytes.toString()).toContain('Quarterly report');
+    expect(bytes.toString()).not.toContain('Newer edits');
+  });
+
   test('exports every format locally with fonts and Smart Graphic drawings', async ({ page }, testInfo) => {
     const external: string[] = [];
     page.on('request', (request) => {

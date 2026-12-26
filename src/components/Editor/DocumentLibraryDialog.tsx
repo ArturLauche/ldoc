@@ -140,13 +140,19 @@ export function DocumentLibraryDialog({
     () =>
       documents.map((doc) => {
         const text = documentPlainText(`${doc.id}:${doc.updatedAt}`, doc.content);
-        return { doc, text, search: `${doc.name}\n${text}`.toLocaleLowerCase(locale) };
+        return { doc, text, title: doc.name.toLocaleLowerCase(locale), body: text.toLocaleLowerCase(locale) };
       }),
     [documents, locale],
   );
-  const filtered = deferredQuery
-    ? entries.filter((entry) => entry.search.includes(deferredQuery))
-    : entries;
+  const filtered = entries.flatMap(({ doc, title, text, body }) => {
+    const index = deferredQuery ? body.indexOf(deferredQuery) : 0;
+    if (index < 0 && !title.includes(deferredQuery)) return [];
+    // Show the passage that matched, even when it is far down the page.
+    // Bound the text read aloud as part of the row name.
+    const start = Math.max(0, index - 12);
+    const excerpt = text.slice(start, start + 140);
+    return [{ doc, excerpt: start ? `…${excerpt}` : excerpt }];
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -155,13 +161,14 @@ export function DocumentLibraryDialog({
         onOpenAutoFocus={focusContainerOnTouch}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
+          setQuery('');
           returnFocusRef?.current?.focus();
         }}
-        className="flex flex-col gap-0 p-0 sm:max-w-2xl"
+        className="library-sheet flex flex-col gap-0 p-0 sm:max-w-2xl"
       >
         <DialogHeader className="px-5 pb-3 pt-5">
           <DialogTitle>{t('documentLibrary')}</DialogTitle>
-          <DialogDescription>{t('documentLibraryDescription')}</DialogDescription>
+          <DialogDescription className="library-description">{t('documentLibraryDescription')}</DialogDescription>
         </DialogHeader>
         <div className="flex gap-2 px-5 pb-3">
           <div className="relative min-w-0 flex-1">
@@ -190,13 +197,14 @@ export function DocumentLibraryDialog({
               </button>
             ) : null}
           </div>
-          <Button variant="outline" onClick={onImport} disabled={importing} className="min-w-0">
+          <Button variant="outline" onClick={onImport} disabled={importing} className="min-w-0 max-sm:w-10 max-sm:px-0">
             <Upload />
             <span className="truncate max-sm:sr-only">{t('importSingleDoc')}</span>
           </Button>
         </div>
         <div
-          className="min-h-48 flex-1 overflow-y-auto overscroll-contain border-t px-3 py-2 sm:max-h-[min(26rem,58dvh)] sm:flex-none"
+          key={deferredQuery}
+          className="library-results min-h-[min(12rem,40dvh)] flex-1 overflow-y-auto overscroll-contain border-t px-3 py-2 sm:max-h-[min(26rem,58dvh)] sm:flex-none"
           aria-busy={loading || normalizedQuery !== deferredQuery}
         >
           {/* Only the first read shows the skeleton: replacing the rows on
@@ -215,18 +223,20 @@ export function DocumentLibraryDialog({
             </div>
           ) : filtered.length ? (
             <ul className="space-y-0.5">
-              {filtered.map(({ doc, text }) => {
+              {filtered.map(({ doc, excerpt }) => {
                 const current = doc.id === currentId;
                 return (
                   <li key={doc.id} className="group flex items-center gap-1 rounded-md hover:bg-accent">
                     <button
                       type="button"
+                      aria-current={current || undefined}
+                      title={doc.name}
                       onClick={() => onOpen(doc)}
                       className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-2.5 text-start focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
                     >
                       <span
                         aria-hidden="true"
-                        className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-card text-muted-foreground"
+                        className="hidden size-8 shrink-0 items-center justify-center text-muted-foreground sm:flex"
                       >
                         <FileText className="h-4 w-4" />
                       </span>
@@ -240,7 +250,7 @@ export function DocumentLibraryDialog({
                           ) : null}
                         </span>
                         <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                          {text || '—'}
+                          {excerpt || '—'}
                         </span>
                       </span>
                       <time
@@ -261,8 +271,8 @@ export function DocumentLibraryDialog({
               })}
             </ul>
           ) : documents.length ? (
-            <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">
-              <p className="text-sm text-muted-foreground">{t('noMatchingDocuments')}</p>
+            <div className="flex flex-col items-center gap-2 px-4 py-3 text-center sm:py-6">
+              <p role="status" className="text-sm text-muted-foreground">{t('noMatchingDocuments')}</p>
               <Button variant="outline" size="sm" onClick={clearSearch}>
                 {t('graphicGalleryClearSearch')}
               </Button>

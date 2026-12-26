@@ -47,23 +47,6 @@ function pickerCellId(gridId: string, row: number, col: number): string {
   return `${gridId}-cell-${row}-${col}`;
 }
 
-function sizeFromPointer(
-  clientX: number,
-  clientY: number,
-  grid: HTMLElement,
-): { rows: number; cols: number } {
-  const rect = grid.getBoundingClientRect();
-  const cols = Math.min(
-    TABLE_PICKER_MAX,
-    Math.max(1, Math.ceil((clientX - rect.left) / TABLE_PICKER_HIT_PX)),
-  );
-  const rows = Math.min(
-    TABLE_PICKER_MAX,
-    Math.max(1, Math.ceil((clientY - rect.top) / TABLE_PICKER_HIT_PX)),
-  );
-  return { rows, cols };
-}
-
 export function TableGridPicker({ editor, variant = 'icon', onComplete }: TableGridPickerProps) {
   const { t } = useLocale();
   const gridId = useId();
@@ -75,10 +58,6 @@ export function TableGridPicker({ editor, variant = 'icon', onComplete }: TableG
   // After inserting, writing continues in the document instead of the trigger.
   const insertedRef = useRef(false);
   const [open, setOpen] = useState(false);
-  // The grid starts at the same 3 × 3 the size fields offer, so the caption
-  // and Insert never name two different sizes.
-  const [hoverRows, setHoverRows] = useState(DEFAULT_SIZE);
-  const [hoverCols, setHoverCols] = useState(DEFAULT_SIZE);
   const [withHeaderRow, setWithHeaderRow] = useState(true);
   const [customRows, setCustomRows] = useState(String(DEFAULT_SIZE));
   const [customCols, setCustomCols] = useState(String(DEFAULT_SIZE));
@@ -101,25 +80,25 @@ export function TableGridPicker({ editor, variant = 'icon', onComplete }: TableG
     [editor],
   );
 
-  const moveHover = useCallback((rows: number, cols: number) => {
-    setHoverRows(Math.min(TABLE_PICKER_MAX, Math.max(1, rows)));
-    setHoverCols(Math.min(TABLE_PICKER_MAX, Math.max(1, cols)));
-  }, []);
-
-  const previewSize = useCallback(
-    (rows: number, cols: number) => {
-      previewedRef.current = true;
-      moveHover(rows, cols);
-      setCustomRows(String(rows));
-      setCustomCols(String(cols));
-    },
-    [moveHover],
-  );
+  const previewSize = (rows: number, cols: number) => {
+    setCustomRows(String(Math.max(1, Math.min(TABLE_PICKER_MAX, rows))));
+    setCustomCols(String(Math.max(1, Math.min(TABLE_PICKER_MAX, cols))));
+  };
 
   const customRowCount = parseCustomSize(customRows);
   const customColCount = parseCustomSize(customCols);
   const canInsertCustom = customRowCount !== null && customColCount !== null;
-  const sizeLabel = formatMessage(t('tablePickerCaption'), { rows: hoverRows, cols: hoverCols });
+  // One size for the grid, caption and Insert action, including after keyboard
+  // navigation. Only the visual grid is limited to ten rows and columns.
+  const hoverRows = Math.min(customRowCount ?? 1, TABLE_PICKER_MAX);
+  const hoverCols = Math.min(customColCount ?? 1, TABLE_PICKER_MAX);
+  const sizeLabel = canInsertCustom
+    ? formatMessage(t('tablePickerCaption'), { rows: customRowCount, cols: customColCount })
+    : t('toolbarInsertTable');
+  const insertCustom = () => {
+    if (customRowCount === null || customColCount === null) return;
+    insertTable({ rows: customRowCount, cols: customColCount, withHeaderRow });
+  };
   const activeCellId = pickerCellId(gridId, hoverRows, hoverCols);
   const gridPx = TABLE_PICKER_MAX * TABLE_PICKER_HIT_PX;
 
@@ -129,8 +108,8 @@ export function TableGridPicker({ editor, variant = 'icon', onComplete }: TableG
       onOpenChange={(nextOpen) => {
         if (nextOpen) {
           previewedRef.current = false;
-          setHoverRows(DEFAULT_SIZE);
-          setHoverCols(DEFAULT_SIZE);
+          touchPointerRef.current = false;
+          previewSize(DEFAULT_SIZE, DEFAULT_SIZE);
         }
         setOpen(nextOpen);
       }}
@@ -173,7 +152,7 @@ export function TableGridPicker({ editor, variant = 'icon', onComplete }: TableG
             tabIndex={0}
             aria-label={sizeLabel}
             aria-activedescendant={activeCellId}
-            className="outline-hidden touch-manipulation"
+            className="touch-manipulation rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             style={{
               width: gridPx,
               display: 'grid',
@@ -185,32 +164,21 @@ export function TableGridPicker({ editor, variant = 'icon', onComplete }: TableG
             onPointerMove={(event) => {
               if (event.pointerType === 'mouse') touchPointerRef.current = false;
             }}
-            onMouseMove={(event) => {
-              // Browsers emulate mouse movement for taps; only real hovers preview.
-              if (touchPointerRef.current) return;
-              const rect = event.currentTarget.getBoundingClientRect();
-              if (rect.width === 0 || rect.height === 0) return;
-              const next = sizeFromPointer(event.clientX, event.clientY, event.currentTarget);
-              if (next.rows !== hoverRows || next.cols !== hoverCols) {
-                moveHover(next.rows, next.cols);
-              }
-            }}
             onKeyDown={(event) => {
-              if (event.key === 'ArrowRight') {
+              if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
                 event.preventDefault();
-                moveHover(hoverRows, hoverCols + 1);
-              } else if (event.key === 'ArrowLeft') {
-                event.preventDefault();
-                moveHover(hoverRows, hoverCols - 1);
+                const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+                const increase = (event.key === 'ArrowRight') !== rtl;
+                previewSize(hoverRows, hoverCols + (increase ? 1 : -1));
               } else if (event.key === 'ArrowDown') {
                 event.preventDefault();
-                moveHover(hoverRows + 1, hoverCols);
+                previewSize(hoverRows + 1, hoverCols);
               } else if (event.key === 'ArrowUp') {
                 event.preventDefault();
-                moveHover(hoverRows - 1, hoverCols);
+                previewSize(hoverRows - 1, hoverCols);
               } else if (event.key === 'Enter') {
                 event.preventDefault();
-                insertTable({ rows: hoverRows, cols: hoverCols, withHeaderRow });
+                insertCustom();
               }
             }}
           >
@@ -234,15 +202,16 @@ export function TableGridPicker({ editor, variant = 'icon', onComplete }: TableG
                       className="flex items-center justify-center p-0"
                       style={{ width: TABLE_PICKER_HIT_PX, height: TABLE_PICKER_HIT_PX }}
                       onMouseEnter={() => {
-                        if (!touchPointerRef.current) moveHover(row, col);
+                        if (!touchPointerRef.current) previewSize(row, col);
                       }}
                       onFocus={() => {
-                        if (!touchPointerRef.current) moveHover(row, col);
+                        if (!touchPointerRef.current) previewSize(row, col);
                       }}
                       onClick={() => {
                         const confirmTap =
                           previewedRef.current && row === hoverRows && col === hoverCols;
                         if (touchPointerRef.current && !confirmTap) {
+                          previewedRef.current = true;
                           previewSize(row, col);
                           return;
                         }
@@ -280,7 +249,14 @@ export function TableGridPicker({ editor, variant = 'icon', onComplete }: TableG
             />
             {t('tableHeaderRow')}
           </label>
-          <div className="flex flex-wrap items-end gap-2">
+          <form
+            className="flex flex-wrap items-end gap-2"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              insertCustom();
+            }}
+          >
             <div className="min-w-0">
               <Label htmlFor={`${gridId}-rows`} className="text-xs font-normal text-muted-foreground">
                 {t('tableCustomRows')}
@@ -322,18 +298,11 @@ export function TableGridPicker({ editor, variant = 'icon', onComplete }: TableG
               className="ms-auto shrink-0 pointer-coarse:h-10 pointer-coarse:px-4"
               disabled={!canInsertCustom}
               aria-label={t('tableInsertCustom')}
-              onClick={() => {
-                if (customRowCount === null || customColCount === null) return;
-                insertTable({
-                  rows: customRowCount,
-                  cols: customColCount,
-                  withHeaderRow,
-                });
-              }}
+              type="submit"
             >
               {t('tableInsertAction')}
             </Button>
-          </div>
+          </form>
         </div>
       </PopoverContent>
     </Popover>

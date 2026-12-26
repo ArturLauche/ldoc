@@ -74,6 +74,13 @@ const zh: TranslationCatalog = {
 
   // Destructive-action confirmations
   unsavedConfirmTitle: '未保存的更改',
+  discardForNew: '要放弃未保存的更改并新建文档吗？',
+  versionRestoreConfirmTitle: '要恢复此版本吗？',
+  versionRestoreConfirmBody: '此版本将替换当前文档，包括未保存的更改。如果文档非空，将先保存一份安全副本。',
+  exportInProgress: '正在准备下载…',
+  printFailed: '无法显示打印预览',
+  printInProgress: '正在准备打印预览…',
+  documentTooLarge: '请选择不超过 {maxSize} MB 的文件。',
   discardUnsavedChanges: '要放弃未保存的更改并打开此文档吗？',
   confirmDeleteDocumentTitle: '删除文档？',
   confirmDeleteDocumentBody: '要从本地文档库中删除“{name}”吗？此操作无法撤销。',
@@ -392,7 +399,8 @@ const zh: TranslationCatalog = {
   versionHistorySavedCount: '已保存的版本：{count}',
   versionHistorySaveCurrent: '保存当前版本',
   versionHistoryEmptyTitle: '尚无已保存的版本',
-  versionHistoryEmptyHint: '写作时会自动创建版本。你也可以随时保存带名称的快照。',
+  versionHistoryEmptyHint:
+    '写作时会自动创建版本。你也可以随时保存当前版本。',
   versionHistorySelectPrompt: '选择一个版本进行预览',
   versionSavedToast: '版本已保存',
   versionDeletedToast: '版本已删除',

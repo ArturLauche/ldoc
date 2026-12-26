@@ -71,9 +71,9 @@ export function ShortcutsDialog({
                   {group.items.map((item) => (
                     <div
                       key={item.id}
-                      className="flex min-h-8 items-center justify-between gap-4 border-b border-border/60 last:border-b-0"
+                      className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1 border-b border-border/60 last:border-b-0"
                     >
-                      <dt className="min-w-0 truncate text-sm">{t(item.label)}</dt>
+                      <dt className="min-w-0 flex-[1_1_7rem] wrap-anywhere text-sm">{t(item.label)}</dt>
                       <dd className="shrink-0">
                         <ShortcutKeys shortcut={SHORTCUTS[item.id]} />
                       </dd>

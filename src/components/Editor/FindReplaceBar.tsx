@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { formatMessage } from '@/lib/translations';
 import { useLocale } from '@/hooks/useLocale';
-import { getSearchState } from './findReplaceExtension';
+import { getSearchState, revealActiveMatch } from './findReplaceExtension';
 import { ToolbarButton } from './toolbarControls';
 
 interface FindReplaceBarProps {
@@ -79,9 +79,27 @@ export const FindReplaceBar = ({ editor, compact = false, onClose }: FindReplace
   const activeIndex = searchState?.activeIndex ?? 0;
 
   useEffect(() => {
-    findInputRef.current?.focus();
-
+    const field = findInputRef.current;
+    field?.focus();
+    // The keyboard may finish opening after the first result was selected.
+    const viewport = window.visualViewport;
+    let frame = 0;
+    const reveal = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (
+          editor && !editor.isDestroyed &&
+          field?.closest('[role=search]')?.contains(document.activeElement)
+        ) {
+          revealActiveMatch(editor.view);
+        }
+      });
+    };
+    viewport?.addEventListener('resize', reveal);
     return () => {
+      if (frame) cancelAnimationFrame(frame);
+      viewport?.removeEventListener('resize', reveal);
       if (editor && !editor.isDestroyed) {
         editor.commands.clearSearch();
       }
@@ -92,6 +110,7 @@ export const FindReplaceBar = ({ editor, compact = false, onClose }: FindReplace
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (
         event.key === 'Escape' &&
+        !event.isComposing &&
         !event.defaultPrevented &&
         !document.querySelector('[role=dialog], [role=alertdialog]')
       ) {
@@ -103,6 +122,14 @@ export const FindReplaceBar = ({ editor, compact = false, onClose }: FindReplace
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
+
+  useEffect(() => {
+    if (!showReplace || !editor) return;
+    const frame = requestAnimationFrame(() => {
+      if (!editor.isDestroyed) revealActiveMatch(editor.view);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editor, showReplace]);
 
   const handleQueryChange = (value: string) => {
     setQuery(value);
@@ -125,7 +152,7 @@ export const FindReplaceBar = ({ editor, compact = false, onClose }: FindReplace
   };
 
   const handleFindKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
       event.preventDefault();
       if (event.shiftKey) {
         editor?.commands.findPreviousMatch();
@@ -179,16 +206,16 @@ export const FindReplaceBar = ({ editor, compact = false, onClose }: FindReplace
           className={compact ? 'flex-1' : 'w-60'}
           trailing={
             query ? (
-              // A find-bar style counter fits every language; the sentence
+              // Compact counters keep the query readable on narrow screens. The sentence
               // stays available to screen readers.
               <span
                 aria-hidden="true"
                 className={cn(
                   'shrink-0 whitespace-nowrap pe-2.5 text-xs tabular-nums text-muted-foreground',
-                  !matchCount && 'text-destructive',
+                  !matchCount && 'max-w-[48%] truncate text-destructive',
                 )}
               >
-                {`${matchCount ? activeIndex + 1 : 0}/${matchCount}`}
+                {matchCount ? `${activeIndex + 1}/${matchCount}` : compact ? '0/0' : t('findNoMatches')}
               </span>
             ) : null
           }
@@ -246,13 +273,21 @@ export const FindReplaceBar = ({ editor, compact = false, onClose }: FindReplace
       </div>
 
       {replaceVisible ? (
-        <div className={cn('flex min-w-0 items-center gap-1', compact && 'w-full flex-wrap gap-1')}>
+        <div className={cn('flex min-w-0 flex-wrap items-center gap-1', compact && 'w-full')}>
           {/* Narrow phones wrap the buttons below the field instead of squeezing it. */}
           {compact ? matchCaseButton : null}
-          <Field className={compact ? 'flex-[3_1_7rem]' : 'w-60'}>
+          <Field className={compact ? 'flex-[3_1_7rem] max-[379px]:basis-[6.25rem]' : 'w-60'}>
             <input
               value={replacement}
               onChange={(event) => setReplacement(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || event.nativeEvent.isComposing || !matchCount) return;
+                event.preventDefault();
+                editor?.commands.replaceCurrentMatch(replacement);
+              }}
+              enterKeyHint="next"
+              aria-keyshortcuts="Enter"
+              spellCheck={false}
               placeholder={t('replacePlaceholder')}
               aria-label={t('replacePlaceholder')}
               autoComplete="off"
@@ -261,7 +296,7 @@ export const FindReplaceBar = ({ editor, compact = false, onClose }: FindReplace
           </Field>
           <Button
             variant="outline"
-            className={cn('ms-1', compact && 'ms-0 grow px-3')}
+            className={cn('ms-1', compact && 'ms-0 grow px-3 max-[379px]:px-2')}
             onClick={() => editor?.commands.replaceCurrentMatch(replacement)}
             disabled={!matchCount}
           >
@@ -269,7 +304,7 @@ export const FindReplaceBar = ({ editor, compact = false, onClose }: FindReplace
           </Button>
           <Button
             variant="outline"
-            className={cn(compact && 'grow px-3')}
+            className={cn(compact && 'grow px-3 max-[379px]:px-2')}
             onClick={handleReplaceAll}
             disabled={!matchCount}
           >

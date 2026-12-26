@@ -218,6 +218,114 @@ test.describe('narrow phone layout', () => {
   test.skip(({ browserName }) => browserName === 'firefox', 'Firefox has no mobile emulation');
   test.use({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
 
+  test('fits long German legal headings and links without horizontal scrolling', async ({ page }) => {
+    for (const route of ['/datenschutz', '/nutzung']) {
+      await page.goto(route);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await expectNoHorizontalOverflow(page);
+    }
+  });
+
+  test('keeps the library results in view above a short software keyboard viewport', async ({ page }) => {
+    await page.goto('/');
+    await ready(page);
+    await page.addStyleTag({ content: 'html { font-size: 20px }' });
+    await editor(page).fill('Northern harbour');
+    await editor(page).press('Control+s');
+    await expect(page.getByRole('status').filter({ hasText: 'Saved on this device' })).toBeVisible();
+    await page.getByRole('button', { name: 'File', exact: true }).tap();
+    await page.getByRole('button', { name: 'Open from library…' }).tap();
+    const library = page.getByRole('dialog', { name: 'Document library' });
+    await library.getByRole('textbox').fill('harbour');
+    await page.evaluate(() => {
+      const viewport = window.visualViewport!;
+      Object.defineProperty(viewport, 'height', { configurable: true, get: () => innerHeight - 280 });
+      viewport.dispatchEvent(new Event('resize'));
+    });
+    const row = library.getByRole('button', { name: /Northern harbour/ });
+    await expect.poll(async () => {
+      const box = await row.boundingBox();
+      return box && box.y + box.height;
+    }).toBeLessThanOrEqual(288);
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test('keeps keyboard focus in the formatting panel until Escape', async ({ page }) => {
+    await page.goto('/');
+    await ready(page);
+    const toggle = page.getByRole('button', { name: 'Text formatting' });
+    await toggle.press('Enter');
+    await expect(page.getByRole('tab', { name: 'Text' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('reveals the active result above the docked toolbar with a keyboard open', async ({ page }) => {
+    await page.goto('/');
+    await ready(page);
+    await page.addStyleTag({ content: 'html { font-size: 20px }' });
+    const text = '<p>Line of text</p>'.repeat(40);
+    await setContent(page, text + '<p>First marker</p>' + text + '<p>Second marker</p>' + text);
+    await editor(page).press('Control+f');
+    const find = page.getByRole('textbox', { name: 'Find', exact: true });
+    await find.fill('marker');
+    await page.evaluate(() => {
+      const viewport = window.visualViewport!;
+      Object.defineProperty(viewport, 'height', { configurable: true, get: () => innerHeight - 280 });
+      viewport.dispatchEvent(new Event('resize'));
+    });
+    await find.press('Enter');
+    await expect(page.getByText('2 of 2')).toBeAttached();
+    const match = page.locator('.search-match--active');
+    const visibleMatch = () => match.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return box.top >= document.querySelector('header')!.getBoundingClientRect().bottom &&
+        box.bottom <= document.querySelector('.mobile-toolbar')!.getBoundingClientRect().top;
+    });
+    await expect.poll(visibleMatch).toBe(true);
+    await page.getByRole('button', { name: 'Replace and match case' }).tap();
+    const replace = page.getByRole('textbox', { name: 'Replace with' });
+    await replace.fill('note');
+    await replace.press('Enter');
+    await expect(page.getByText('1 of 1')).toBeAttached();
+    await expect.poll(visibleMatch).toBe(true);
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test('reveals search matches across a wide table without leaving Find', async ({ page }) => {
+    await page.goto('/');
+    await ready(page);
+    const cells = '<td colwidth="80"><p>Cell</p></td>'.repeat(12);
+    const mark = '<td colwidth="80"><p>Tag</p></td>';
+    await setContent(page, '<p>Table</p><table><tr>' + mark + cells + mark + '</tr></table>');
+    await selectText(page, { from: 1, to: 1 });
+    const scroller = editor(page).locator('.tableWrapper');
+    expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await editor(page).press('Control+f');
+    const find = page.getByRole('textbox', { name: 'Find', exact: true });
+    await find.fill('Tag');
+    const first = scroller.locator('td:first-child .search-match');
+    await expect(first).toBeInViewport({ ratio: 1 });
+    await find.press('Enter');
+    await expect(page.getByText('2 of 2')).toBeAttached();
+    await expect(scroller.locator('td:last-child .search-match--active')).toBeInViewport({ ratio: 1 });
+    await expect(find).toBeFocused();
+
+    // Pan partway back. The first match fits the window but the table clips its leading edge.
+    await scroller.evaluate((wrapper) => {
+      const start = wrapper.querySelector('.search-match')!.getBoundingClientRect().left;
+      wrapper.scrollLeft += start - wrapper.getBoundingClientRect().left + 5;
+    });
+    expect(await first.evaluate((el) => el.getBoundingClientRect().left)).toBeGreaterThanOrEqual(0);
+    await expect(first).not.toBeInViewport({ ratio: 1 });
+    await find.press('Shift+Enter');
+    await expect(scroller.locator('td:first-child .search-match--active')).toBeInViewport({ ratio: 1 });
+    await expect(find).toBeFocused();
+    await expectNoHorizontalOverflow(page);
+  });
+
   test('keeps the find field usable next to its controls', async ({ page }) => {
     await page.goto('/');
     await ready(page);

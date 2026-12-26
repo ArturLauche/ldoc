@@ -84,6 +84,13 @@ const fr: TranslationCatalog = {
 
   // Destructive-action confirmations
   unsavedConfirmTitle: 'Modifications non enregistrées',
+  discardForNew: 'Abandonner les modifications non enregistrées et créer un document ?',
+  versionRestoreConfirmTitle: 'Restaurer cette version ?',
+  versionRestoreConfirmBody: 'Le document ouvert et les modifications non enregistrées seront remplacés. Si le document contient du texte ou des objets, une copie de sécurité sera enregistrée au préalable.',
+  exportInProgress: 'Préparation du téléchargement…',
+  printFailed: 'Aperçu avant impression indisponible',
+  printInProgress: 'Préparation de l’aperçu avant impression…',
+  documentTooLarge: 'Choisissez un fichier de {maxSize} Mo maximum.',
   discardUnsavedChanges: 'Abandonner les modifications non enregistrées et ouvrir ce document ?',
   confirmDeleteDocumentTitle: 'Supprimer le document ?',
   confirmDeleteDocumentBody:
@@ -411,7 +418,7 @@ const fr: TranslationCatalog = {
   versionHistorySaveCurrent: 'Enregistrer la version actuelle',
   versionHistoryEmptyTitle: 'Aucune version enregistrée pour l’instant',
   versionHistoryEmptyHint:
-    'Des versions sont créées automatiquement pendant que vous écrivez. Vous pouvez aussi enregistrer un instantané nommé à tout moment.',
+    'Des versions sont créées automatiquement pendant la rédaction. Vous pouvez aussi enregistrer la version actuelle à tout moment.',
   versionHistorySelectPrompt: 'Sélectionnez une version à prévisualiser',
   versionSavedToast: 'Version enregistrée',
   versionDeletedToast: 'Version supprimée',

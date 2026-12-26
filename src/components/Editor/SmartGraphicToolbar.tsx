@@ -158,6 +158,7 @@ export function SmartGraphicToolbar({
           text={layoutName}
         />
         <PopoverContent
+          aria-label={t('graphicChangeLayout')}
           align="start"
           className="w-[min(30rem,calc(100vw-1.5rem))] p-3"
         >
@@ -175,6 +176,7 @@ export function SmartGraphicToolbar({
           icon={<Palette className="h-4 w-4" />}
         />
         <PopoverContent
+          aria-label={t('graphicDesign')}
           align="start"
           className="w-[min(19rem,calc(100vw-1.5rem))] p-3"
         >
