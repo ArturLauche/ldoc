@@ -116,6 +116,28 @@ function selectMatch(tr: Transaction, match: DocumentMatch): Transaction {
     .scrollIntoView();
 }
 
+// A match can be inside the window yet outside a narrower table scrollport.
+function clippedByAncestor(match: HTMLElement, rect: DOMRect) {
+  for (
+    let parent = match.parentElement;
+    parent && parent !== document.scrollingElement;
+    parent = parent.parentElement
+  ) {
+    const wide = parent.scrollWidth > parent.clientWidth;
+    const tall = parent.scrollHeight > parent.clientHeight;
+    if (!wide && !tall) continue;
+    const style = getComputedStyle(parent);
+    const box = parent.getBoundingClientRect();
+    const left = box.left + parent.clientLeft;
+    const top = box.top + parent.clientTop;
+    const outsideX = rect.left < left || rect.right > left + parent.clientWidth;
+    const outsideY = rect.top < top || rect.bottom > top + parent.clientHeight;
+    if (wide && style.overflowX !== 'visible' && outsideX) return true;
+    if (tall && style.overflowY !== 'visible' && outsideY) return true;
+  }
+  return false;
+}
+
 /**
  * ProseMirror only scrolls to the selection while the DOM selection is inside
  * the editor; during find, focus stays in the find field. So the active match
@@ -135,10 +157,14 @@ export function revealActiveMatch(view: EditorView) {
     offset + (viewport?.height ?? window.innerHeight),
     document.querySelector('[data-scroll-inset="bottom"]')?.getBoundingClientRect().top ?? Infinity,
   );
-  if (rect.top >= visibleTop() + 8 && rect.bottom <= bottom - 8) return;
+  const left = viewport?.offsetLeft ?? 0;
+  const right = left + (viewport?.width ?? window.innerWidth);
+  const verticallyVisible = rect.top >= visibleTop() + 8 && rect.bottom <= bottom - 8;
+  const horizontallyVisible = rect.left >= left && rect.right <= right;
+  if (verticallyVisible && horizontallyVisible && !clippedByAncestor(match, rect)) return;
   // Let the browser reveal nested scrollers (e.g. wide tables), then account
   // for the keyboard and dock, which scrollIntoView cannot see.
-  match.scrollIntoView({ block: 'center', inline: 'nearest' });
+  match.scrollIntoView({ block: verticallyVisible ? 'nearest' : 'center', inline: 'nearest' });
   const centered = match.getBoundingClientRect();
   const top = visibleTop();
   if (centered.height && bottom > top && (centered.top < top + 8 || centered.bottom > bottom - 8)) {

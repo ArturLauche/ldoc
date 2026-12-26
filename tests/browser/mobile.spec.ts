@@ -294,6 +294,38 @@ test.describe('narrow phone layout', () => {
     await expectNoHorizontalOverflow(page);
   });
 
+  test('reveals search matches across a wide table without leaving Find', async ({ page }) => {
+    await page.goto('/');
+    await ready(page);
+    const cells = '<td colwidth="80"><p>Cell</p></td>'.repeat(12);
+    const mark = '<td colwidth="80"><p>Tag</p></td>';
+    await setContent(page, '<p>Table</p><table><tr>' + mark + cells + mark + '</tr></table>');
+    await selectText(page, { from: 1, to: 1 });
+    const scroller = editor(page).locator('.tableWrapper');
+    expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await editor(page).press('Control+f');
+    const find = page.getByRole('textbox', { name: 'Find', exact: true });
+    await find.fill('Tag');
+    const first = scroller.locator('td:first-child .search-match');
+    await expect(first).toBeInViewport({ ratio: 1 });
+    await find.press('Enter');
+    await expect(page.getByText('2 of 2')).toBeAttached();
+    await expect(scroller.locator('td:last-child .search-match--active')).toBeInViewport({ ratio: 1 });
+    await expect(find).toBeFocused();
+
+    // Pan partway back. The first match fits the window but the table clips its leading edge.
+    await scroller.evaluate((wrapper) => {
+      const start = wrapper.querySelector('.search-match')!.getBoundingClientRect().left;
+      wrapper.scrollLeft += start - wrapper.getBoundingClientRect().left + 5;
+    });
+    expect(await first.evaluate((el) => el.getBoundingClientRect().left)).toBeGreaterThanOrEqual(0);
+    await expect(first).not.toBeInViewport({ ratio: 1 });
+    await find.press('Shift+Enter');
+    await expect(scroller.locator('td:first-child .search-match--active')).toBeInViewport({ ratio: 1 });
+    await expect(find).toBeFocused();
+    await expectNoHorizontalOverflow(page);
+  });
+
   test('keeps the find field usable next to its controls', async ({ page }) => {
     await page.goto('/');
     await ready(page);
