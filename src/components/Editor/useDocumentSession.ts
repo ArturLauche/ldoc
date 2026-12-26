@@ -179,13 +179,7 @@ export function useDocumentSession(editor: Editor | null) {
     saveRef.current = saveDocument;
   }, [saveDocument]);
 
-  const markEdited = useCallback(() => {
-    revisionRef.current += 1;
-    lastEditAtRef.current = Date.now();
-    if (!sessionRef.current.dirty) {
-      firstUnsavedAtRef.current = Date.now();
-      updateSession({ dirty: true });
-    }
+  const scheduleAutosave = useCallback(() => {
     clearTimers();
     const delay = Math.min(
       AUTOSAVE_DELAY,
@@ -193,7 +187,17 @@ export function useDocumentSession(editor: Editor | null) {
     );
     saveTimer.current = setTimeout(() => saveRef.current(), delay);
     versionTimer.current = setTimeout(automaticVersion, AUTO_VERSION_IDLE_MS);
-  }, [automaticVersion, clearTimers, updateSession]);
+  }, [automaticVersion, clearTimers]);
+
+  const markEdited = useCallback(() => {
+    revisionRef.current += 1;
+    lastEditAtRef.current = Date.now();
+    if (!sessionRef.current.dirty) {
+      firstUnsavedAtRef.current = Date.now();
+      updateSession({ dirty: true });
+    }
+    scheduleAutosave();
+  }, [scheduleAutosave, updateSession]);
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
@@ -297,27 +301,40 @@ export function useDocumentSession(editor: Editor | null) {
     };
   }, [clearTimers]);
 
-  useEffect(
-    () =>
-      subscribeDocumentChanges([LIBRARY_STORAGE_KEY], () => {
-        const current = sessionRef.current;
-        const baseline = baselineRef.current;
-        if (!baseline || current.loading || current.transitioning) return;
-        void getLibraryDocuments({ strict: true }).then(
-          (documents) => {
-            // Ignore notifications overtaken by our own completed save/transition.
-            if (baselineRef.current !== baseline) return;
-            const latest = documents.find((doc) => doc.id === current.document.id);
-            if (!latest || latest.content !== baseline.content || latest.name !== baseline.name) {
-              clearTimers();
-              updateSession({ conflict: latest ? 'changed' : 'deleted' });
-            }
-          },
-          () => updateSession({ error: 'save' }),
-        );
-      }),
-    [clearTimers, updateSession],
-  );
+  useEffect(() => {
+    let latestRead = 0;
+    const unsubscribe = subscribeDocumentChanges([LIBRARY_STORAGE_KEY], () => {
+      const current = sessionRef.current;
+      const baseline = baselineRef.current;
+      if (!baseline || current.loading || current.transitioning) return;
+      // A newer notification, save or document switch supersedes this read.
+      const read = ++latestRead;
+      const isCurrent = () =>
+        read === latestRead && baselineRef.current === baseline && !sessionRef.current.transitioning;
+      void getLibraryDocuments({ strict: true }).then(
+        (documents) => {
+          if (!isCurrent()) return;
+          const latest = documents.find((doc) => doc.id === current.document.id);
+          if (!latest || latest.content !== baseline.content || latest.name !== baseline.name) {
+            clearTimers();
+            updateSession({ conflict: latest ? 'changed' : 'deleted' });
+          } else if (sessionRef.current.conflict) {
+            // An identical restore leaves the live draft and its write baseline valid.
+            updateSession({ conflict: null });
+            toast.dismiss('document-save-error');
+            if (sessionRef.current.dirty) scheduleAutosave();
+          }
+        },
+        () => {
+          if (isCurrent()) updateSession({ error: 'save' });
+        },
+      );
+    });
+    return () => {
+      latestRead++;
+      unsubscribe();
+    };
+  }, [clearTimers, scheduleAutosave, updateSession]);
 
   const prepareReplacement = useCallback(
     async (suffix: string, action: 'open' | 'new' | 'restore' = 'open'): Promise<boolean> => {

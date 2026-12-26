@@ -198,6 +198,54 @@ async function fileAction(page: Page, name: string) {
   await page.getByRole('menuitem', { name, exact: true }).click();
 }
 
+test('resumes saving the live draft after another tab restores the deleted baseline', async ({
+  page,
+  context,
+}) => {
+  const backup = async () => {
+    await fileAction(page, 'Import and backup');
+    const download = page.waitForEvent('download');
+    await page.getByRole('menuitem', { name: 'Back up library (.json)' }).click();
+    return readFile((await (await download).path())!);
+  };
+  await page.getByRole('textbox', { name: 'Document name', exact: true }).fill('Field notes');
+  await editor(page).fill('Original draft');
+  await save(page);
+  const original = await backup();
+  const { documents } = JSON.parse(original.toString()) as { documents: { id: string }[] };
+  expect(documents).toHaveLength(1);
+
+  const other = await context.newPage();
+  await other.goto('/');
+  await ready(other);
+  await fileAction(other, 'Open from library…');
+  await other.getByRole('button', { name: 'Actions for Field notes' }).click();
+  await other.getByRole('menuitem', { name: 'Delete' }).click();
+  await editor(page).fill('Local edits to keep');
+  await other.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  const notice = page.getByRole('alert');
+  await expect(notice).toContainText('deleted in another tab');
+  await expect(notice.getByRole('button', { name: 'Open saved version' })).toHaveCount(0);
+  const library = other.getByRole('dialog');
+  await expect(library.getByText('Your documents will appear here')).toBeVisible();
+  await library.getByRole('button', { name: 'Close' }).click();
+  await fileAction(other, 'Import and backup');
+  const chooser = other.waitForEvent('filechooser');
+  await other.getByRole('menuitem', { name: 'Import library backup (.json)…' }).click();
+  await (await chooser).setFiles({ name: 'notes.lwrite.json', mimeType: 'application/json', buffer: original });
+  await expect(other.getByText('Library import finished: 1 imported, 0 skipped')).toBeVisible();
+
+  await expect(notice).toHaveCount(0);
+  await expect(editor(page)).toHaveText('Local edits to keep');
+  await expect(page.getByRole('status').filter({ hasText: 'Saved on this device' })).toBeVisible();
+  await page.reload();
+  await ready(page);
+  await expect(editor(page)).toHaveText('Local edits to keep');
+  expect(JSON.parse((await backup()).toString()).documents).toEqual([
+    expect.objectContaining({ id: documents[0].id, name: 'Field notes', content: '<p>Local edits to keep</p>' }),
+  ]);
+});
+
 test('reopens the library without the last failed search and duplicates a saved document', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Document name', exact: true }).fill('Coast');
   await editor(page).fill('Field notes from the harbour.');
