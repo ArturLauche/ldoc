@@ -173,6 +173,7 @@ describe('runs within a paragraph', () => {
     expect(lineText(lines[0])).toBe('aaaa bbbb ');
     expect(lineText(lines[1] ?? { pieces: [] })).toBe('cccc');
   });
+
   it('keeps missing-font chunks whole while they fit, and fragments the ones that cannot', async () => {
     // Thai is not covered by the declared faces and has no spaces: its words
     // become single rasterized chunks (so the shapes join like the browser

@@ -22,8 +22,8 @@ const round = (value: number) => Math.round(value * 100) / 100;
 
 /**
  * SVG path data for a label drawn with the export's fonts, positioned like
- * the browser laid it out. Returns '' when a character has no font (the SVG
- * then keeps a `<text>` element for it) — callers fall back to text then.
+ * the browser laid it out. Returns null when a character has no font (the
+ * SVG then keeps a `<text>` element for it).
  */
 export function outlineSceneText(registry: ExportFontRegistry, text: SceneText): string | null {
   const resolution = registry.resolve({ family: resolveFamily(text.font.family), weight: text.font.weight, italic: text.font.italic });

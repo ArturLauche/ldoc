@@ -249,9 +249,6 @@ export function considerAutomaticVersion(data: {
     }
 
     const idleMs = Math.max(0, now - data.lastEditAt);
-    const sinceLastVersion = latest
-      ? Math.max(0, now - new Date(latest.timestamp).getTime())
-      : Number.POSITIVE_INFINITY;
 
     const saveAuto = (reason: AutomaticVersionReason): ConsiderAutomaticVersionResult => {
       const version = saveVersion(records, {
@@ -267,6 +264,8 @@ export function considerAutomaticVersion(data: {
     if (!latest) {
       return saveAuto('baseline');
     }
+
+    const sinceLastVersion = Math.max(0, now - new Date(latest.timestamp).getTime());
 
     // After an editing pause, capture the settled session state.
     if (idleMs >= AUTO_VERSION_IDLE_MS) {

@@ -510,7 +510,7 @@ export function useDocumentSession(editor: Editor | null) {
       updateSession({ conflict: 'deleted' });
       toast.error(tRef.current('externalDocumentMissing'));
     } catch {
-      toast.error(tRef.current('saveFailed'));
+      toast.error(tRef.current('loadFailed'));
     }
     return false;
   }, [loadDocument, updateSession]);

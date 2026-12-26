@@ -130,10 +130,6 @@ export class DocumentConflictError extends Error {
   }
 }
 
-export async function getLibraryDocument(id: string): Promise<StoredDocument | null> {
-  return (await getLibraryDocuments()).find((doc) => doc.id === id) ?? null;
-}
-
 export function upsertLibraryDocument(
   data: {
     id?: string;
@@ -195,16 +191,6 @@ export function upsertLibraryDocument(
   });
 }
 
-export function renameLibraryDocument(id: string, name: string): Promise<StoredDocument> {
-  return updateLibrary((documents) => {
-    const existing = documents.find((doc) => doc.id === id);
-    if (!existing) throw new Error('Document not found');
-    existing.name = name.trim() || 'Untitled Document';
-    existing.updatedAt = new Date().toISOString();
-    return existing;
-  });
-}
-
 export function duplicateLibraryDocument(id: string): Promise<StoredDocument> {
   return updateLibrary((documents) => {
     const existing = documents.find((doc) => doc.id === id);
@@ -241,10 +227,6 @@ export function exportLibraryDocumentsFile(documents: StoredDocument[]): string 
   };
 
   return JSON.stringify(payload, null, 2);
-}
-
-export async function exportUnifiedLibraryFile(): Promise<string> {
-  return exportLibraryDocumentsFile(await getLibraryDocuments({ strict: true }));
 }
 
 export function importUnifiedLibraryFile(
@@ -308,7 +290,6 @@ export function importSingleLibraryDocument(rawText: string): Promise<StoredDocu
   if (!normalized) {
     throw new Error('Invalid document data');
   }
-  assertDocumentSize(normalized.content);
 
   return upsertLibraryDocument({
     id: createDocumentId(),

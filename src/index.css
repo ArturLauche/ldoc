@@ -1019,9 +1019,6 @@ header.app-bar {
   color: hsl(var(--foreground)) !important;
 }
 
-.editor-content .ProseMirror :is(h1, h2, h3) span[style*='font-size' i],
-.editor-content .ProseMirror :is(h1, h2, h3) span[style*='line-height' i],
-.editor-content .ProseMirror :is(h1, h2, h3) span[style*='font-family' i],
 .document-preview :is(h1, h2, h3) {
   color: inherit;
 }
@@ -1651,7 +1648,7 @@ header.app-bar {
 .sg-org-children.is-leaves[data-stack='true'] > .sg-org-branch:last-child::after {
   display: none;
 }
-@container (max-width: 32rem) {
+@container (width < 32rem) {
   .sg-org-children.is-leaves[data-stack='narrow'] {
     flex-direction: column;
     align-items: stretch;

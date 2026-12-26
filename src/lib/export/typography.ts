@@ -273,8 +273,6 @@ export interface MarginContext {
   previous?: ExportBlock;
   /** Nesting depth of lists around this element (0 = not in a list). */
   listDepth: number;
-  /** Kind of the outermost list when it is a direct child of the document (prose styles those lists). */
-  rootList?: 'ordered' | 'bullet';
   /** Inside a table cell, where em-based margins scale with the 14px text. */
   inCell?: boolean;
 }
@@ -370,10 +368,8 @@ export interface FlowLeaf {
   block: ExportBlock;
   /** Collapsed gap from the previous leaf (or, for the first, from the flow's top edge), px. */
   spaceBefore: number;
-  container: MarginContext['container'];
   listDepth: number;
   quoteDepth: number;
-  bulletDepth: number;
   /** Set on the first leaf of a list item (where the marker goes). */
   listItem?: FlowListItem;
 }
@@ -396,7 +392,6 @@ interface FlowScope {
   listDepth: number;
   quoteDepth: number;
   bulletDepth: number;
-  rootList?: 'ordered' | 'bullet';
   inCell: boolean;
 }
 
@@ -437,20 +432,18 @@ function walkFlow(blocks: ExportBlock[], scope: FlowScope, state: FlowState): vo
       last: index === blocks.length - 1,
       previous: blocks[index - 1],
       listDepth: scope.listDepth,
-      ...(scope.rootList ? { rootList: scope.rootList } : {}),
       inCell: scope.inCell,
     });
     if (block.type === 'list') {
       state.pendingTop = Math.max(state.pendingTop, margins.top);
       const bulletDepth = block.ordered ? scope.bulletDepth : scope.bulletDepth + 1;
-      const rootList = scope.container === 'root' ? (block.ordered ? 'ordered' : 'bullet') : scope.rootList;
       const itemMargins = listItemMargins(scope.inCell);
       block.items.forEach((item, itemIndex) => {
         state.pendingTop = Math.max(state.pendingTop, itemMargins.top);
         state.pendingItem = { list: block, index: itemIndex, depth: scope.listDepth + 1, bulletDepth };
         walkFlow(
           item.blocks,
-          { ...scope, container: 'list-item', listDepth: scope.listDepth + 1, bulletDepth, ...(rootList ? { rootList } : {}) },
+          { ...scope, container: 'list-item', listDepth: scope.listDepth + 1, bulletDepth },
           state,
         );
         state.pendingItem = undefined;
@@ -461,7 +454,7 @@ function walkFlow(blocks: ExportBlock[], scope: FlowScope, state: FlowState): vo
     }
     if (block.type === 'blockquote') {
       state.pendingTop = Math.max(state.pendingTop, margins.top);
-      walkFlow(block.blocks, { ...scope, container: 'blockquote', quoteDepth: scope.quoteDepth + 1, rootList: undefined }, state);
+      walkFlow(block.blocks, { ...scope, container: 'blockquote', quoteDepth: scope.quoteDepth + 1 }, state);
       state.pendingBottom = Math.max(state.pendingBottom, margins.bottom);
       return;
     }
@@ -471,10 +464,8 @@ function walkFlow(blocks: ExportBlock[], scope: FlowScope, state: FlowState): vo
     state.leaves.push({
       block,
       spaceBefore: gap,
-      container: scope.container,
       listDepth: scope.listDepth,
       quoteDepth: scope.quoteDepth,
-      bulletDepth: scope.bulletDepth,
       ...(state.pendingItem ? { listItem: state.pendingItem } : {}),
     });
     state.pendingItem = undefined;

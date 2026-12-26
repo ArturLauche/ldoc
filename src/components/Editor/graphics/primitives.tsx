@@ -133,7 +133,7 @@ export function Badge({
 }
 
 /** Direction arrow for flows; mirrors in right-to-left documents. */
-export function FlowArrow({ direction, className }: { direction: 'forward' | 'down' | 'up'; className?: string }) {
+export function FlowArrow({ direction, className }: { direction: 'forward' | 'down'; className?: string }) {
   return (
     <svg
       aria-hidden="true"
@@ -142,7 +142,6 @@ export function FlowArrow({ direction, className }: { direction: 'forward' | 'do
         'h-4 w-4 shrink-0',
         direction === 'forward' && 'rtl:-scale-x-100',
         direction === 'down' && 'rotate-90',
-        direction === 'up' && '-rotate-90',
         className,
       )}
       style={{ color: 'var(--sg-line-strong)' }}

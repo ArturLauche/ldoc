@@ -125,12 +125,8 @@ test.describe('printing', () => {
   });
 
   test('falls back to printing the editor page when the print document cannot be built', async ({ page }) => {
-    await setContent(page, '<h1>Page print fallback</h1><p>An image the export cannot embed.</p>');
     // A print without network-loaded images can embed everything; force the
     // lossy path the way a blocked remote image would.
-
-    // Set content with an image that cannot be embedded (remote), then print:
-    // the app reports the fallback and prints the page instead.
     await setContent(page, '<p>Fallback with image</p><img src="https://missing.example/pixel.png" alt="Missing">');
     await page.getByRole('button', { name: 'File', exact: true }).click();
     await page.getByRole('menuitem', { name: /^Print/ }).click();

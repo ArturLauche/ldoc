@@ -22,7 +22,6 @@ const onKeyDown = (event: KeyboardEvent) => {
  * one set of listeners.
  */
 export function trackInputModality(): () => void {
-  if (typeof window === 'undefined') return () => {};
   if (listeners++ === 0) {
     window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown, true);

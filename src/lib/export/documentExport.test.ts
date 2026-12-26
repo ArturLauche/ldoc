@@ -29,7 +29,7 @@ async function unzip(blob: Blob) {
 
 /** The print block of an exported stylesheet (the last `@media print` section). */
 function insidePrintBlock(html: string): string {
-  return html.slice(html.indexOf('@media print{') + '@media print{'.length).replace(/\n\}\n`[\s\S]*$/, '');
+  return html.slice(html.indexOf('@media print{') + '@media print{'.length).replace(/\n\}\n[\s\S]*$/, '');
 }
 
 /** The document's default family, as the exported CSS names it. */
@@ -893,7 +893,6 @@ describe('PDF export', () => {
     const outlines = pdf.catalog.lookupMaybe(PDFName.of('Outlines'), PDFDict);
     expect(outlines).toBeUndefined();
     expect(pdf.getPage(1).node.Contents()).toBeTruthy();
-    expect(PDFArray).toBeDefined();
   });
 });
 

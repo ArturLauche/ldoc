@@ -88,8 +88,8 @@ export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
 ToolbarButton.displayName = 'ToolbarButton';
 
 /** Thin vertical rule between toolbar groups. */
-export function ToolbarSeparator({ className }: { className?: string }) {
-  return <span aria-hidden="true" className={cn('toolbar-separator', className)} />;
+export function ToolbarSeparator() {
+  return <span aria-hidden="true" className="toolbar-separator" />;
 }
 
 /** Letter or icon with a bar showing the current color underneath. */

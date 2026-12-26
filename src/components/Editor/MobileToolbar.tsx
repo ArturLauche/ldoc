@@ -380,23 +380,17 @@ export const MobileToolbar = memo(function MobileToolbar({ editor }: { editor: E
                 role="group"
                 aria-label={t('toolbarLineSpacing')}
               >
-                <Chip
-                  pressed={!state.lineHeight}
-                  onClick={() =>
-                    run((chain) => chain.setMark('textStyle', { lineHeight: null }).removeEmptyTextStyle())
-                  }
-                >
-                  {t('fontDefault')}
-                </Chip>
-                {lineSpacings.map((spacing) => (
+                {[{ name: t('fontDefault'), value: '' }, ...lineSpacings].map((option) => (
                   <Chip
-                    key={spacing.value}
-                    pressed={state.lineHeight === spacing.value}
+                    key={option.value || 'default'}
+                    pressed={state.lineHeight === option.value}
                     onClick={() =>
-                      run((chain) => chain.setMark('textStyle', { lineHeight: spacing.value }))
+                      run((chain) =>
+                        chain.setMark('textStyle', { lineHeight: option.value || null }).removeEmptyTextStyle(),
+                      )
                     }
                   >
-                    {spacing.name}
+                    {option.name}
                   </Chip>
                 ))}
               </div>

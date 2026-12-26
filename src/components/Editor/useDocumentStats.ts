@@ -160,7 +160,7 @@ export function useDocumentStats(editor: Editor | null, locale = 'en'): Document
     };
     let firstPendingEditAt = 0;
     const schedule = ({ transaction }: { transaction: Transaction }) => {
-      if (transaction && !transaction.docChanged) return;
+      if (!transaction.docChanged) return;
       if (cancelIdle !== undefined) return; // a refresh already waits for idle time
       const now = Date.now();
       if (timer === undefined) {

@@ -45,8 +45,8 @@ const LICENSE_FOLDERS = [
 ];
 
 // UI fonts loaded on every page (index.html) — keep all weights index.html used.
-// Picker fonts mirror the Google entries in src/components/Editor/FontPicker.tsx
-// and request the same `wght@400;700` the picker used to.
+// Picker fonts mirror the Google entries in src/lib/fonts.ts FONT_FAMILIES;
+// the picker loads the local /fonts/<slug>.css and requests no weights itself.
 const UI_WEIGHTS = [400, 500, 600, 700];
 const PICKER_WEIGHTS = [400, 700];
 
@@ -175,7 +175,10 @@ async function run() {
   // Clean only the generated artifacts so the hand-written README.md survives.
   await rm(FILES_DIR, { recursive: true, force: true });
   await rm(LICENSE_DIR, { recursive: true, force: true });
-  for (const entry of await readdir(OUT_DIR).catch(() => [])) {
+  for (const entry of await readdir(OUT_DIR).catch((error) => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  })) {
     if (entry.endsWith('.css')) {
       await rm(path.join(OUT_DIR, entry), { force: true });
     }

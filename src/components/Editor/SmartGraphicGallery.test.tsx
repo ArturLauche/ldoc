@@ -12,13 +12,13 @@ import {
   GRAPHIC_PLACEHOLDER_KEYS,
   SMART_GRAPHIC_CATEGORIES,
   SMART_GRAPHIC_LAYOUTS,
-  addGraphicItem,
   coerceGraphic,
   createStarterGraphic,
   findGraphicItemDepth,
   flattenGraphicItems,
   flattenGraphicLabels,
   getSmartGraphicLayout,
+  insertGraphicItem,
   layoutsForCategory,
   removeGraphicItem,
   serializeSmartGraphic,
@@ -169,7 +169,7 @@ describe('smart graphic insert and editing', () => {
     editor = createTestEditor();
     editor.commands.insertSmartGraphic('list-block');
     const start = graphicFromEditor(editor);
-    const withItem = addGraphicItem(start, start.items[0].id);
+    const withItem = insertGraphicItem(start, start.items[0].id).model;
     editor.commands.updateSmartGraphic(withItem);
     expect(graphicFromEditor(editor).items.length).toBeGreaterThan(start.items.length);
 

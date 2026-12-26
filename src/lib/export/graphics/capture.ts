@@ -402,7 +402,6 @@ function captureText(node: Text, style: CSSStyleDeclaration, context: CaptureCon
       color: withOpacity(color, context.opacity),
     });
   });
-  range.detach();
 }
 
 function svgMatrix(element: SVGGraphicsElement, context: CaptureContext): Matrix | null {
@@ -429,12 +428,12 @@ function captureSvg(svg: SVGSVGElement, context: CaptureContext, locale: string)
     const graphics = element as SVGGraphicsElement;
     const matrix = svgMatrix(graphics, context);
     if (!matrix) return;
+    const scale = Math.sqrt(Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2])) || 1;
     if (tag === 'text') {
       const text = textTransform(element.textContent ?? '', style, locale).trim();
       const color = paintColor(style.fill, style);
       if (!text || !visible(color)) return;
       const rect = element.getBoundingClientRect();
-      const scale = Math.sqrt(Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2])) || 1;
       const fontSize = (Number.parseFloat(style.fontSize) || 10) * scale;
       const ascent = fontAscent(style, Number.parseFloat(style.fontSize) || 10) * scale;
       const anchor = style.textAnchor === 'middle' ? 'middle' : style.textAnchor === 'end' ? 'end' : 'start';
@@ -486,7 +485,6 @@ function captureSvg(svg: SVGSVGElement, context: CaptureContext, locale: string)
     const fillOpacity = Number.parseFloat(style.fillOpacity || '1');
     const strokeColor = style.stroke === 'none' ? null : paintColor(style.stroke, style);
     const strokeOpacity = Number.parseFloat(style.strokeOpacity || '1');
-    const scale = Math.sqrt(Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2])) || 1;
     const rawStrokeWidth = Number.parseFloat(style.strokeWidth) || 1;
     const strokeWidth = style.vectorEffect === 'non-scaling-stroke' ? rawStrokeWidth : rawStrokeWidth * scale;
     const alpha = nextOpacity * context.opacity;

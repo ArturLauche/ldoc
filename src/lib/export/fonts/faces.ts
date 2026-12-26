@@ -95,7 +95,7 @@ export function parseFontFaceCss(css: string): FontFaceDefinition[] {
   return faces;
 }
 
-export function isAllowedFontUrl(url: string): boolean {
+function isAllowedFontUrl(url: string): boolean {
   return /^\/(?:fonts|assets|src\/assets)\/[\w./-]+\.(?:woff2|ttf|otf)$/i.test(url) && !url.includes('..');
 }
 

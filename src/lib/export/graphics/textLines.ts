@@ -3,7 +3,7 @@
  * bound the line's non-space characters, so leading and trailing spaces do
  * not shift an anchor.
  */
-export interface TextLineRange {
+interface TextLineRange {
   start: number;
   end: number;
   left: number;

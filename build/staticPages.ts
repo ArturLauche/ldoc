@@ -21,7 +21,6 @@ const t = (locale: 'en' | 'de', key: TranslationKey) =>
 /** lucide-react's Mail icon, as ObfuscatedEmail renders it. */
 const MAIL_ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-mail h-3.5 w-3.5" aria-hidden="true"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></svg>';
-const jsonLd = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
 const HEAD_START = '<!-- route-head:start -->';
 const HEAD_END = '<!-- route-head:end -->';
 const BODY_START = '<!-- route-body:start -->';
@@ -144,7 +143,7 @@ export function staticPages(env: Record<string, string>): Plugin {
       ),
       ...(metadata.structuredData
         ? [
-            `<script type="application/ld+json" id="ldoc-structured-data">${jsonLd(metadata.structuredData)}</script>`,
+            `<script type="application/ld+json" id="ldoc-structured-data">${JSON.stringify(metadata.structuredData).replace(/</g, '\\u003c')}</script>`,
           ]
         : []),
     ].join('\n    ');

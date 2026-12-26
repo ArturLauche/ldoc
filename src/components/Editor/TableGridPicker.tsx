@@ -11,14 +11,14 @@ import { useLocale } from '@/hooks/useLocale';
 import { cn } from '@/lib/utils';
 import { ToolbarButton, ToolTile } from './toolbarControls';
 
-export const TABLE_PICKER_MAX = 10;
+const TABLE_PICKER_MAX = 10;
 /** Size the picker starts at, in the grid and the size fields. */
 const DEFAULT_SIZE = 3;
-export const TABLE_CUSTOM_MAX = 20;
-export const TABLE_PICKER_CELL_PX = 16;
-export const TABLE_PICKER_HIT_PX = 24;
+const TABLE_CUSTOM_MAX = 20;
+const TABLE_PICKER_CELL_PX = 16;
+const TABLE_PICKER_HIT_PX = 24;
 
-export interface TableInsertSpec {
+interface TableInsertSpec {
   rows: number;
   cols: number;
   withHeaderRow: boolean;
@@ -72,9 +72,8 @@ export function TableGridPicker({ editor, variant = 'icon', onComplete }: TableG
 
   const insertTable = useCallback(
     (spec: TableInsertSpec) => {
-      const rows = clampSize(spec.rows);
-      const cols = clampSize(spec.cols);
-      editor.chain().focus().insertTable({ rows, cols, withHeaderRow: spec.withHeaderRow }).run();
+      const { rows, cols, withHeaderRow } = spec;
+      editor.chain().focus().insertTable({ rows, cols, withHeaderRow }).run();
       insertedRef.current = true;
       setOpen(false);
     },

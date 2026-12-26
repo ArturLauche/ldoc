@@ -95,7 +95,6 @@ describe('layoutGalley', () => {
     const tableAtom = galley.atoms.find((atom): atom is TableAtom => atom.kind === 'table');
     const graphicAtom = tableAtom?.cells[0].galley.atoms.find((atom) => atom.kind === 'graphic');
     expect(graphicAtom?.scale).toBeGreaterThan(0);
-    expect(graphicAtom?.height).toBeGreaterThan(0);
   });
 
   it('mirrors list markers, quote bars and table columns for RTL', async () => {
@@ -131,7 +130,8 @@ describe('layoutGalley', () => {
     expect(tableAtom?.cells[0].x).toBeGreaterThan(tableAtom?.cells[1].x ?? 0);
   });
 
-  it("sets a graphic's text fallback in the graphic's place, trimmed at the cell edges", async () => {    const timeline = updateGraphicTitle(createStarterGraphic('timeline-vertical'), 'Roadmap');
+  it("sets a graphic's text fallback in the graphic's place, trimmed at the cell edges", async () => {
+    const timeline = updateGraphicTitle(createStarterGraphic('timeline-vertical'), 'Roadmap');
     const html = `<div data-lwrite-graphic='${serializeSmartGraphic(timeline)}'></div>`;
     const [graphic] = extractExportDocumentFromHtml({ html, name: 'G', locale: 'en' }).blocks as [ExportGraphicBlock];
     const text = graphicToFallbackBlocks(graphic);

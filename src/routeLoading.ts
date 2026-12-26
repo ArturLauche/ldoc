@@ -26,7 +26,7 @@ export function routeKeyFor(pathname: string): RouteKey {
   return 'notFound';
 }
 
-export async function preloadRoute(key: RouteKey): Promise<void> {
+async function preloadRoute(key: RouteKey): Promise<void> {
   loaded[key] = (await routeLoaders[key]()).default;
 }
 
