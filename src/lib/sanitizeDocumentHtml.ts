@@ -299,7 +299,7 @@ function sanitizeSpecialAttribute(attributeName: string, value: string): string 
   return value;
 }
 
-export function sanitizeDocumentHtml(value: string): string {
+function computeSanitizedDocumentHtml(value: string): string {
   try {
     const parser = new DOMParser();
     const doc = parser.parseFromString(value, 'text/html');
@@ -384,4 +384,32 @@ export function sanitizeDocumentHtml(value: string): string {
     logError('Failed to sanitize document HTML', error);
     return '<p></p>';
   }
+}
+
+// Sanitization is pure and deterministic, so results are memoized in a
+// bounded LRU cache. Library reads, version history, and exports re-sanitize
+// the same document HTML repeatedly; caching eliminates the redundant parses.
+// The cap prevents unbounded memory growth from large documents.
+const SANITIZE_CACHE_MAX_ENTRIES = 100;
+const sanitizeCache = new Map<string, string>();
+
+export function sanitizeDocumentHtml(value: string): string {
+  const cached = sanitizeCache.get(value);
+  if (cached !== undefined) {
+    // Re-insert to mark the entry as most recently used.
+    sanitizeCache.delete(value);
+    sanitizeCache.set(value, cached);
+    return cached;
+  }
+
+  const sanitized = computeSanitizedDocumentHtml(value);
+
+  if (sanitizeCache.size >= SANITIZE_CACHE_MAX_ENTRIES) {
+    // Map preserves insertion order; the first key is the least recently used.
+    const oldestKey = sanitizeCache.keys().next().value;
+    if (oldestKey !== undefined) sanitizeCache.delete(oldestKey);
+  }
+  sanitizeCache.set(value, sanitized);
+
+  return sanitized;
 }

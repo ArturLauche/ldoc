@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { sanitizeDocumentHtml } from './sanitizeDocumentHtml';
 import {
   SMART_GRAPHIC_LAYOUTS,
@@ -193,5 +193,96 @@ describe('sanitizeDocumentHtml', () => {
     // The label stays text: in the JSON attribute and in the escaped outline.
     expect(doc.querySelector('img')).toBeNull();
     expect(sanitized).toContain('<li>&lt;img src=x onerror=alert(1)&gt;</li>');
+  });
+});
+
+describe('sanitizeDocumentHtml LRU cache', () => {
+  // Each cache test gets a fresh module instance so the module-level cache
+  // starts empty and tests stay independent of each other.
+  async function importFresh() {
+    vi.resetModules();
+    return import('./sanitizeDocumentHtml');
+  }
+
+  it('returns the cached result on a hit without re-parsing', async () => {
+    const { sanitizeDocumentHtml } = await importFresh();
+    const parseSpy = vi.spyOn(DOMParser.prototype, 'parseFromString');
+    const input = '<p>Cache me</p>';
+
+    const first = sanitizeDocumentHtml(input);
+    const second = sanitizeDocumentHtml(input);
+
+    expect(second).toBe(first);
+    expect(parseSpy).toHaveBeenCalledTimes(1);
+    parseSpy.mockRestore();
+  });
+
+  it('evicts the least-recently-used entry when the cache is full', async () => {
+    const { sanitizeDocumentHtml } = await importFresh();
+    const parseSpy = vi.spyOn(DOMParser.prototype, 'parseFromString');
+
+    // Fill the cache to capacity (100 entries).
+    for (let i = 0; i < 100; i++) {
+      sanitizeDocumentHtml(`<p>doc-${i}</p>`);
+    }
+    expect(parseSpy).toHaveBeenCalledTimes(100);
+
+    // Insert one more; the oldest entry (doc-0) is evicted.
+    sanitizeDocumentHtml('<p>doc-100</p>');
+    expect(parseSpy).toHaveBeenCalledTimes(101);
+
+    // doc-100 is cached: no re-parse.
+    sanitizeDocumentHtml('<p>doc-100</p>');
+    expect(parseSpy).toHaveBeenCalledTimes(101);
+
+    // doc-0 was evicted: it re-parses.
+    sanitizeDocumentHtml('<p>doc-0</p>');
+    expect(parseSpy).toHaveBeenCalledTimes(102);
+
+    // Accessing doc-1 refreshes its recency; doc-2 is now the oldest.
+    sanitizeDocumentHtml('<p>doc-1</p>');
+    expect(parseSpy).toHaveBeenCalledTimes(103);
+    sanitizeDocumentHtml('<p>doc-101</p>');
+    expect(parseSpy).toHaveBeenCalledTimes(104);
+    // doc-1 was refreshed, so doc-2 was evicted instead.
+    sanitizeDocumentHtml('<p>doc-2</p>');
+    expect(parseSpy).toHaveBeenCalledTimes(105);
+    // doc-1 is still cached.
+    sanitizeDocumentHtml('<p>doc-1</p>');
+    expect(parseSpy).toHaveBeenCalledTimes(105);
+
+    parseSpy.mockRestore();
+  });
+
+  it('produces correct respective outputs for different inputs', async () => {
+    const { sanitizeDocumentHtml } = await importFresh();
+
+    const a = sanitizeDocumentHtml('<p onclick="alert(1)">Alpha</p>');
+    const b = sanitizeDocumentHtml('<p>Beta</p><script>alert(1)</script>');
+    const aAgain = sanitizeDocumentHtml('<p onclick="alert(1)">Alpha</p>');
+
+    expect(a).toBe('<p>Alpha</p>');
+    expect(b).toBe('<p>Beta</p>');
+    expect(aAgain).toBe(a);
+    expect(a).not.toBe(b);
+  });
+
+  it('caches the error fallback result', async () => {
+    const { sanitizeDocumentHtml } = await importFresh();
+    const parseSpy = vi
+      .spyOn(DOMParser.prototype, 'parseFromString')
+      .mockImplementation(() => {
+        throw new Error('parse boom');
+      });
+    const input = '<p>will fail</p>';
+
+    const first = sanitizeDocumentHtml(input);
+    const second = sanitizeDocumentHtml(input);
+
+    expect(first).toBe('<p></p>');
+    expect(second).toBe('<p></p>');
+    // The error path ran only once; the second call hit the cache.
+    expect(parseSpy).toHaveBeenCalledTimes(1);
+    parseSpy.mockRestore();
   });
 });
