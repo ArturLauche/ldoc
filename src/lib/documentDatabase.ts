@@ -14,6 +14,58 @@ export interface DocumentRecords {
   set(key: string, value: string | null): void;
 }
 
+interface CachedConnection {
+  readonly factory: IDBFactory;
+  readonly promise: Promise<IDBDatabase>;
+}
+
+/**
+ * Opening a connection runs version checks and upgrade detection, so the open
+ * database is cached and shared by every transaction instead of re-opened per
+ * operation. The cache is keyed on the global factory: browsers keep it stable,
+ * while tests replace it per case and must not reuse a connection into the
+ * previous factory's storage.
+ */
+let cachedConnection: CachedConnection | undefined;
+
+function openDocumentDatabase(): Promise<IDBDatabase> {
+  if (cachedConnection && cachedConnection.factory !== indexedDB) cachedConnection = undefined;
+  if (cachedConnection) return cachedConnection.promise;
+
+  const factory = indexedDB;
+  const promise = new Promise<IDBDatabase>((resolve, reject) => {
+    const request = factory.open(DOCUMENT_DATABASE_NAME, 1);
+    let blocked = false;
+    request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => {
+      blocked = true;
+      reject(new Error('Close other LWrite tabs to update document storage.'));
+    };
+    request.onsuccess = () => {
+      const database = request.result;
+      if (blocked) {
+        database.close();
+        return;
+      }
+      database.onversionchange = () => {
+        // Another tab is upgrading or deleting the database. Release the
+        // connection so the upgrade is not blocked; the next transaction
+        // re-opens against the new version.
+        database.close();
+        if (cachedConnection?.promise === promise) cachedConnection = undefined;
+      };
+      resolve(database);
+    };
+  });
+  cachedConnection = { factory, promise };
+  // A failed open is never cached: a later transaction must be able to retry.
+  void promise.catch(() => {
+    if (cachedConnection?.promise === promise) cachedConnection = undefined;
+  });
+  return promise;
+}
+
 /**
  * Read/modify/write under one native transaction, including legacy ingress.
  * The callback must be synchronous: IndexedDB commits between event-loop tasks.
@@ -25,20 +77,7 @@ export async function documentTransaction<T>(
   options?: { readonly?: boolean },
 ): Promise<DocumentStorageResult<T>> {
   try {
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(DOCUMENT_DATABASE_NAME, 1);
-      let blocked = false;
-      request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-      request.onerror = () => reject(request.error);
-      request.onblocked = () => {
-        blocked = true;
-        reject(new Error('Close other LWrite tabs to update document storage.'));
-      };
-      request.onsuccess = () => {
-        if (blocked) request.result.close();
-        else resolve(request.result);
-      };
-    });
+    const database = await openDocumentDatabase();
     return await new Promise<DocumentStorageResult<T>>((resolve) => {
       const transaction = database.transaction(STORE, options?.readonly ? 'readonly' : 'readwrite');
       const objectStore = transaction.objectStore(STORE);
@@ -73,7 +112,6 @@ export async function documentTransaction<T>(
         }
       };
       transaction.oncomplete = () => {
-        database.close();
         try {
           if (changes.size && typeof window.BroadcastChannel === 'function') {
             const channel = new window.BroadcastChannel(CHANNEL);
@@ -89,7 +127,6 @@ export async function documentTransaction<T>(
         resolve({ ok: true, value: result });
       };
       transaction.onabort = () => {
-        database.close();
         resolve(detectStorageError(failure ?? transaction.error));
       };
       for (const key of uniqueKeys) {

@@ -1,5 +1,10 @@
 import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
-import { documentTransaction, readDocumentItem } from './documentDatabase';
+import {
+  DOCUMENT_DATABASE_NAME,
+  documentTransaction,
+  readDocumentItem,
+  writeDocumentItem,
+} from './documentDatabase';
 import { failDocumentWrites, storedItem } from '@/test/documentStorage';
 import {
   upsertLibraryDocument,
@@ -109,5 +114,67 @@ describe('durable document transactions', () => {
     ]);
     expect(documents[0].id).not.toBe(saved.id);
     expect(backup.includesDraft).toBe(true);
+  });
+});
+
+describe('cached document connection', () => {
+  it('reuses one connection across concurrent and sequential transactions', async () => {
+    const open = vi.spyOn(indexedDB, 'open');
+    await Promise.all([
+      writeDocumentItem('first', 'one'),
+      writeDocumentItem('second', 'two'),
+      readDocumentItem('first'),
+    ]);
+    await writeDocumentItem('third', 'three');
+    await readDocumentItem('second');
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(await storedItem('first')).toBe('one');
+    expect(await storedItem('second')).toBe('two');
+    expect(await storedItem('third')).toBe('three');
+  });
+
+  it('re-opens after versionchange invalidates the cached connection', async () => {
+    const open = vi.spyOn(indexedDB, 'open');
+    await writeDocumentItem('key', 'value');
+    expect(open).toHaveBeenCalledTimes(1);
+
+    // Another tab deleting the database fires versionchange on the cached
+    // connection. The handler must close it (otherwise the delete stays
+    // blocked) and drop it from the cache so the next transaction re-opens.
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.deleteDatabase(DOCUMENT_DATABASE_NAME);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error('deleteDatabase was blocked'));
+    });
+
+    expect(await readDocumentItem('key')).toMatchObject({ ok: true, value: null });
+    expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not cache a blocked initial open', async () => {
+    const blockedOpen = vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      const request = {
+        onupgradeneeded: null,
+        onerror: null,
+        onblocked: null,
+        onsuccess: null,
+        result: undefined,
+        error: null,
+      } as unknown as IDBOpenDBRequest;
+      queueMicrotask(() => request.onblocked?.(new Event('blocked') as IDBVersionChangeEvent));
+      return request;
+    });
+
+    const blocked = await readDocumentItem('key');
+    expect(blocked).toMatchObject({ ok: false, code: 'unavailable' });
+    if (!blocked.ok) expect((blocked.error as Error).message).toContain('Close other LWrite tabs');
+    expect(blockedOpen).toHaveBeenCalledTimes(1);
+
+    // The rejection must not poison the cache: the next call re-opens.
+    blockedOpen.mockRestore();
+    const open = vi.spyOn(indexedDB, 'open');
+    expect(await readDocumentItem('key')).toMatchObject({ ok: true, value: null });
+    expect(open).toHaveBeenCalledTimes(1);
   });
 });
