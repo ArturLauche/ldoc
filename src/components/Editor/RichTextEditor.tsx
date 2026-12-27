@@ -142,7 +142,15 @@ export const RichTextEditor = () => {
     editor?.commands.focus();
   }, [editor]);
   const handleSave = useCallback(() => saveDocument({ showToast: true }), [saveDocument]);
-  const showHistory = useCallback(() => setShowVersionHistory(true), []);
+
+  // Capture the document HTML once when the version history opens, not on
+  // every render while the dialog is visible. getHTML walks the whole
+  // document; the modal dialog prevents editor changes while it is open.
+  const [versionHistoryContent, setVersionHistoryContent] = useState('');
+  const showHistory = useCallback(() => {
+    setVersionHistoryContent(editor?.getHTML() || '');
+    setShowVersionHistory(true);
+  }, [editor]);
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
@@ -355,7 +363,7 @@ export const RichTextEditor = () => {
             isOpen={showVersionHistory}
             onClose={() => setShowVersionHistory(false)}
             onRestore={restoreVersion}
-            currentContent={editor?.getHTML() || ''}
+            currentContent={versionHistoryContent}
             documentName={documentName}
             documentId={documentId}
           />
