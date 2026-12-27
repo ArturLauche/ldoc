@@ -490,7 +490,10 @@ describe('HTML export', () => {
     const greek = await (await exportAs('html', '<p>Ελληνικά κείμενο</p>')).blob.text();
     // The bundled Noto Sans covers what the latin subsets cannot, like the
     // PDF export does; nothing is embedded for plain latin text.
-    expect(greek).toMatch(/@font-face\{font-family:'Noto Sans';font-style:normal;font-weight:400;src:url\(data:font\/ttf;base64,/);
+    expect(greek).toMatch(/@font-face\{font-family:'Noto Sans';font-style:normal;font-weight:400;src:url\(data:font\/woff2;base64,/);
+    // The fallback rule carries no unicode-range, so it is the one rule whose
+    // format hint ends the rule.
+    expect(greek).toMatch(/format\('woff2'\)\}/);
     expect(greek).toContain(`font-family:'${documentFamily()}', 'Noto Sans', ui-sans-serif`);
     const latin = await (await exportAs('html', '<p>Plain latin words</p>')).blob.text();
     expect(latin).not.toMatch(/font-family:'Noto Sans'/);
@@ -498,13 +501,13 @@ describe('HTML export', () => {
     // A document with italic text needs both fallback faces: upright text
     // must not borrow the italic one.
     const mixed = await (await exportAs('html', '<p>Ελληνικά <em>κείμενο</em></p>')).blob.text();
-    expect(mixed).toMatch(/@font-face\{font-family:'Noto Sans';font-style:normal;font-weight:400;src:url\(data:font\/ttf;base64,/);
-    expect(mixed).toMatch(/@font-face\{font-family:'Noto Sans';font-style:italic;font-weight:400;src:url\(data:font\/ttf;base64,/);
+    expect(mixed).toMatch(/@font-face\{font-family:'Noto Sans';font-style:normal;font-weight:400;src:url\(data:font\/woff2;base64,/);
+    expect(mixed).toMatch(/@font-face\{font-family:'Noto Sans';font-style:italic;font-weight:400;src:url\(data:font\/woff2;base64,/);
     // The bundled Noto Sans is latin/greek/cyrillic only: no dead weight
     // embedded for scripts it cannot draw (the browser keeps falling back).
     const arabic = await (await exportAs('html', '<p>نص عربي</p>')).blob.text();
     expect(arabic).toContain(`font-family:'${documentFamily()}', 'Noto Sans', ui-sans-serif`);
-    expect(arabic).not.toMatch(/data:font\/ttf;base64/);
+    expect(arabic).not.toMatch(/@font-face\{font-family:'Noto Sans'/);
   });
 
 });

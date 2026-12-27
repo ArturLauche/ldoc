@@ -1,9 +1,8 @@
 import { parseSmartGraphicFromDom, parseSmartGraphicJson, serializeSmartGraphic } from '@/lib/smartGraphic';
 import { cssGenericFamily, resolveFamily } from './fonts/catalog';
-import { FALLBACK_FAMILY } from './fonts/fallback';
+import { FALLBACK_FAMILY, fallbackCovers } from './fonts/fallback';
 import { matchFontFace, type UnicodeRange } from './fonts/faces';
 import { ExportFontRegistry, loadFallbackBytes, loadFontLicense } from './fonts/registry';
-import { truetypeCovered } from './fonts/ttf';
 import { noteGraphicFonts } from './graphics/renditions';
 import { sceneToSvg } from './graphics/svg';
 import { bytesToBase64, escapeHtmlText, graphicAltText, imagePlaceholderRuns, walkBlocks } from './shared';
@@ -277,11 +276,15 @@ function unicodeRangeCss(ranges: UnicodeRange[]): string {
 async function fallbackFontFaceCss(registry: ExportFontRegistry, warnings: WarningCollector): Promise<string> {
   const rules = await Promise.all(
     registry.fallbackStyles().map(async ({ bold, italic, codePoints }) => {
+      // The coverage list stands in for parsing the WOFF2 binary, which stays
+      // brotli-compressed without the font engine; skip the fetch when no
+      // missing character is covered.
+      if (!fallbackCovers(codePoints)) return '';
       try {
         const bytes = await loadFallbackBytes(bold, italic);
-        if (truetypeCovered(bytes, codePoints).size === 0) return '';
         const weight = bold ? 700 : 400;
-        return `@font-face{font-family:'${FALLBACK_FAMILY}';font-style:${italic ? 'italic' : 'normal'};font-weight:${weight};src:url(data:font/ttf;base64,${bytesToBase64(bytes)}) format('truetype')}`;
+        const woff2 = isWoff2(bytes);
+        return `@font-face{font-family:'${FALLBACK_FAMILY}';font-style:${italic ? 'italic' : 'normal'};font-weight:${weight};src:url(data:${woff2 ? 'font/woff2' : 'font/ttf'};base64,${bytesToBase64(bytes)}) format('${woff2 ? 'woff2' : 'truetype'}')}`;
       } catch {
         warnings.add('font-unavailable', FALLBACK_FAMILY);
         return '';

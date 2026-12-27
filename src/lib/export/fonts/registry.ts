@@ -306,7 +306,10 @@ export class ExportFontRegistry {
         const url = fallbackFontUrl(bold, italic);
         try {
           const sourceBytes = await loadBinary(url);
-          const font = (this.fontkit as FontkitModule).create(sourceBytes);
+          const fontkit = this.fontkit as FontkitModule;
+          // As with the family files, hand fontkit TrueType bytes: the WOFF2
+          // sources are converted once and cached (see trueTypeFor).
+          const font = fontkit.create(this.trueTypeFor(url, sourceBytes, fontkit));
           this.fallbackFonts.set(key, {
             key: `${FALLBACK_FAMILY}|${url}`,
             family: FALLBACK_FAMILY,
