@@ -9,6 +9,24 @@ export const DOCUMENT_DATABASE_NAME = 'lwrite';
 const STORE = 'documents';
 const CHANNEL = 'lwrite-document-changes';
 
+/**
+ * Shared broadcast channel for change notifications. Creating a
+ * BroadcastChannel per transaction is measurable overhead on every save;
+ * a single lazy-initialized channel used only for posting is reused instead.
+ * Subscribers open their own channel in subscribeDocumentChanges.
+ */
+let postChannel: BroadcastChannel | undefined;
+
+function broadcastChanges(changes: Set<string>): void {
+  try {
+    if (!changes.size || typeof window.BroadcastChannel !== 'function') return;
+    if (!postChannel) postChannel = new window.BroadcastChannel(CHANNEL);
+    postChannel.postMessage([...changes]);
+  } catch {
+    /* Focus checks and atomic save baselines still detect conflicts. */
+  }
+}
+
 export interface DocumentRecords {
   get(key: string): string | null;
   set(key: string, value: string | null): void;
@@ -74,18 +92,7 @@ export async function documentTransaction<T>(
       };
       transaction.oncomplete = () => {
         database.close();
-        try {
-          if (changes.size && typeof window.BroadcastChannel === 'function') {
-            const channel = new window.BroadcastChannel(CHANNEL);
-            try {
-              channel.postMessage([...changes]);
-            } finally {
-              channel.close();
-            }
-          }
-        } catch {
-          /* Focus checks and atomic save baselines still detect conflicts. */
-        }
+        broadcastChanges(changes);
         resolve({ ok: true, value: result });
       };
       transaction.onabort = () => {
