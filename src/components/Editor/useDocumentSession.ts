@@ -361,11 +361,14 @@ export function useDocumentSession(editor: Editor | null) {
         updateSession({ transitioning: true });
         editor.setEditable(false, false);
         // Read the live draft after confirmation: edits may have arrived while open.
-        if (!isTrivialVersionContent(editor.getHTML())) {
+        // Serialize once: getHTML walks the whole document and the safety
+        // check and the save read the same unchanged state.
+        const liveHtml = editor.getHTML();
+        if (!isTrivialVersionContent(liveHtml)) {
           await saveDocumentVersion({
             documentId: sessionRef.current.document.id,
             name: `${sessionRef.current.document.name} ${suffix}`,
-            content: editor.getHTML(),
+            content: liveHtml,
             kind: 'safety',
           });
         }
